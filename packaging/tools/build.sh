@@ -3,7 +3,7 @@
 # Run it from the repository root:   packaging/tools/build.sh
 # Output: dist/vaevictis-tools_VERSION_all.deb and its .sha256
 # The tools are shipped as inert files in /usr/lib/vaevictis-tools; the postinst puts them in place of the copies the
-# 1.1 image installed, only where those copies are exactly what VaeVictis shipped (see postinst).
+# 1.1, 1.2 or 1.3 image installed, only where those copies are exactly what VaeVictis shipped (see postinst).
 set -euo pipefail
 export LC_ALL=C   # the same order of files everywhere
 
@@ -12,10 +12,11 @@ root=$(cd "$here/../.." && pwd)
 out="$root/dist"
 # NAME-in-the-payload:FILE-in-build/
 files=(vv-sandbox:vv-sandbox vv-vpn-helper:vv-vpn-helper vv-vpn:vv-vpn org.vaevictis.vpn.policy:org.vaevictis.vpn.policy
-       v-snap:v-snap vv-panic:vv-panic vv-panic-action:vv-panic-action vv-pdf:vv-pdf.py linpaint:linpaint.py)
+       v-snap:v-snap vv-panic:vv-panic vv-panic-action:vv-panic-action vv-pdf:vv-pdf.py linpaint:linpaint.py
+       vv-nvidia:vv-nvidia)
 
 for e in "${files[@]}"; do [ -f "$root/build/${e#*:}" ] || { echo "missing: build/${e#*:}" >&2; exit 1; }; done
-bash -n "$root/build/vv-sandbox" && bash -n "$root/build/v-snap" && sh -n "$root/build/vv-panic-action"
+bash -n "$root/build/vv-sandbox" && bash -n "$root/build/v-snap" && sh -n "$root/build/vv-panic-action" && bash -n "$root/build/vv-nvidia"
 python3 -c 'import ast, sys; [ast.parse(open(p, encoding="utf-8").read(), p) for p in sys.argv[1:]]' \
     "$root/build/vv-vpn-helper" "$root/build/vv-vpn" "$root/build/vv-panic" "$root/build/vv-pdf.py" "$root/build/linpaint.py"
 sh -n "$here/postinst" && sh -n "$here/postrm"

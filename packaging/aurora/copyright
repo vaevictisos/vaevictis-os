@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: VaeVictis OS
-Source: https://github.com/linuxtuts-website/vaevictis-os
+Source: https://github.com/vaevictisos/vaevictis-os
 
 Files: *
 Copyright: 2026 linuxtuts-website

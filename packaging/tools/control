@@ -1,15 +1,15 @@
 Package: vaevictis-tools
-Version: 1.4.0
+Version: 1.5.0
 Architecture: all
 Maintainer: linuxtuts-website <292920559+linuxtuts-website@users.noreply.github.com>
 Section: admin
 Priority: optional
 Homepage: https://vaevictisos.org
-Description: fixed VaeVictis tools for systems installed from VaeVictis OS 1.1 or 1.2
+Description: fixed VaeVictis tools for systems installed from VaeVictis OS 1.1, 1.2 or 1.3
  Puts fixed versions of the VaeVictis tools in place of the copies that the
- 1.1 or 1.2 image installed, at the same paths: the app sandbox, the VPN manager and
- its helper, the VPN polkit rule, v-snap, the panic button, VaeVictis PDF and
- LinPaint+.
+ 1.1, 1.2 or 1.3 image installed, at the same paths: the app sandbox, the VPN
+ manager and its helper, the VPN polkit rule, v-snap, the panic button,
+ VaeVictis PDF, LinPaint+ and (from 1.2) the NVIDIA driver helper.
  .
  A copy is replaced only if it is exactly a version VaeVictis shipped. Copies
  changed locally, or from 1.0 and 1.0.1, are left alone, and a missing tool is
