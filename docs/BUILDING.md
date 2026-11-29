@@ -16,7 +16,7 @@ A Debian or Ubuntu machine with: `debootstrap`, `squashfs-tools`, `xorriso`, `mt
 ## Steps
 
 1. **Create the base system.**
-   `sudo debootstrap --arch=amd64 trixie "$VV_CHROOT" http://deb.debian.org/debian`
+   `sudo debootstrap --arch=amd64 trixie "$VV_CHROOT" https://deb.debian.org/debian`
    then install the desktop and tools. `./vv-chroot pkgcheck` reports what a fully working desktop still lacks
    (fonts, codecs, firmware, packages the tools need); install what it lists with `./vv-chroot run apt-get install ...`.
 2. **Audit.** `./vv-chroot audit` is a read-only report of what still needs fixing.

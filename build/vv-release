@@ -19,7 +19,7 @@ CH="${VV_CHROOT:-/run/media/user/Mio/Backup_VaeVictis_Completo/vaevictis/new/chr
 CH="$(realpath -m "$CH")"
 OUT="${VV_OUT:-$HERE/iso-out}"
 REL="${VV_REL:-$HERE/release}"
-REPO_URL="${VV_REPO_URL:-https://github.com/linuxtuts-website/vaevictis-os}"
+REPO_URL="${VV_REPO_URL:-https://github.com/vaevictisos/vaevictis-os}"
 VER=""; ISO=""; SIGN=0; FORCE=0; KEY="${VV_SIGN_KEY:-}"; ADD=()
 
 while [ $# -gt 0 ]; do

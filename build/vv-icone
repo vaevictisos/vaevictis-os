@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""vv-icone - gives the apps that have no VaeVictis-Dark icon the look of the theme ("silhouette by light": the light
+parts of their own icon, in violet, on the VaeVictis tile).
+
+It runs as the user, never as root: a systemd user service starts it once at every login (1.3.1). It writes ONLY into
+~/.local/share/icons/VaeVictis-Dark/scalable/apps and touches only the icons it made itself (their first line is a
+marker). It never changes an icon drawn for VaeVictis, uses no network, and runs nothing of what it reads: an app's
+icon is only copied, as a picture, inside the new one. The original logos stay on each PC: nothing recoloured ships.
+
+  vv-icone             make or update the icons (also run it by hand after installing an app, or log in again)
+  vv-icone --remove    remove every icon vv-icone made
+
+Optional lists, one icon name per line (the Icon= value of the app's .desktop file):
+  ~/.config/vv-icone/exclude   apps that keep their own icon
+  ~/.config/vv-icone/frame     apps that get their own icon, in colour, framed by the tile
+"""
+import base64, glob, os, re, shutil, subprocess, sys, tempfile
+
+HOME = os.path.expanduser('~')
+ROOT = os.environ.get('VV_ICONE_TEST_ROOT', '')        # tests only: a fake root for the system folders
+THEME = 'VaeVictis-Dark'
+OUT_DIR = os.path.join(HOME, '.local/share/icons', THEME, 'scalable/apps')
+CONF = os.path.join(HOME, '.config/vv-icone')
+MARK = '<!-- vv-icone automatic -->'
+MAX_BYTES = 2 * 1024 * 1024
+NAME_OK = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._+-]{0,200}$')   # no "/", no "..", no leading "." or "-"
+APP_DIRS = ['/usr/share/applications', '/usr/local/share/applications',
+            '/var/lib/flatpak/exports/share/applications',
+            HOME + '/.local/share/flatpak/exports/share/applications', HOME + '/.local/share/applications']
+ICON_BASES = [HOME + '/.local/share/icons', '/usr/share/icons', '/var/lib/flatpak/exports/share/icons',
+              HOME + '/.local/share/flatpak/exports/share/icons']
+SOURCE_THEMES = ['Papirus-Dark', 'Papirus', 'Adwaita', 'hicolor']
+
+
+def R(p):
+    return ROOT + p if ROOT and p.startswith('/') and not p.startswith(HOME) else p
+
+
+def log(msg):
+    print('vv-icone: ' + msg, flush=True)
+
+
+def read_list(name):
+    try:
+        with open(os.path.join(CONF, name), encoding='utf-8') as f:
+            return {l.strip() for l in f if l.strip() and not l.startswith('#')}
+    except OSError:
+        return set()
+
+
+def is_generated(path):
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            return f.read(len(MARK)) == MARK
+    except OSError:
+        return False
+
+
+def handmade(icon):
+    """True if VaeVictis has its own drawing for this icon: that one is never touched."""
+    for b in ICON_BASES:
+        p = R(b + '/' + THEME + '/scalable/apps/' + icon + '.svg')
+        if os.path.lexists(p) and not (os.path.realpath(os.path.dirname(p)) == os.path.realpath(OUT_DIR) and is_generated(p)):
+            return True
+    return False
+
+
+def size_rank(path):
+    for part in path.split('/'):
+        if part == 'scalable':
+            return 10000
+        m = re.match(r'^(\d+)x\d+(@\d+x)?$', part)
+        if m:
+            return int(m.group(1))
+    return 0
+
+
+def find_source(icon):
+    """The icon the app shows today: the theme below VaeVictis-Dark first (Papirus), then the app's own."""
+    for theme in SOURCE_THEMES:
+        found = []
+        for b in ICON_BASES:
+            for ext in ('svg', 'png'):
+                found += glob.glob(R(b + '/' + theme + '/*/apps/' + icon + '.' + ext))
+                found += glob.glob(R(b + '/' + theme + '/*/*/' + icon + '.' + ext))
+        found = [f for f in found if os.path.isfile(f) and 'symbolic' not in f and os.path.getsize(f) <= MAX_BYTES]
+        if found:
+            return max(found, key=lambda f: (size_rank(f), f.endswith('.svg')))
+    for ext in ('svg', 'png'):
+        p = R('/usr/share/pixmaps/' + icon + '.' + ext)
+        if os.path.isfile(p) and os.path.getsize(p) <= MAX_BYTES:
+            return p
+    return None
+
+
+def installed_icons():
+    icons = {}
+    for d in APP_DIRS:
+        for f in sorted(glob.glob(R(d) + '/*.desktop')):
+            try:
+                with open(f, encoding='utf-8', errors='replace') as fh:
+                    txt = fh.read(200000)
+            except OSError:
+                continue
+            sec = txt.split('[Desktop Entry]', 1)[-1].split('\n[', 1)[0]
+            kv = {}
+            for line in sec.splitlines():
+                if '=' in line and not line.startswith('#'):
+                    k, v = line.split('=', 1)
+                    kv.setdefault(k.strip(), v.strip())
+            icon = kv.get('Icon', '')
+            if (kv.get('Type') != 'Application' or kv.get('NoDisplay', '').lower() == 'true'
+                    or kv.get('Hidden', '').lower() == 'true' or not NAME_OK.match(icon)
+                    or icon.endswith('-symbolic')):
+                continue
+            icons.setdefault(icon, kv.get('Name', icon))
+    return icons
+
+
+_pixbuf = None
+
+
+def png_bytes(path):
+    """The icon as a 128x128 PNG, so the result does not depend on how an SVG inside an SVG is drawn."""
+    global _pixbuf
+    if path.endswith('.png'):
+        with open(path, 'rb') as f:
+            return f.read()
+    if _pixbuf is None:
+        try:
+            import gi
+            gi.require_version('GdkPixbuf', '2.0')
+            from gi.repository import GdkPixbuf
+            _pixbuf = GdkPixbuf
+        except Exception:
+            _pixbuf = False
+    if _pixbuf:
+        try:
+            pb = _pixbuf.Pixbuf.new_from_file_at_scale(path, 128, 128, True)
+            ok, data = pb.save_to_bufferv('png', [], [])
+            if ok:
+                return bytes(data)
+        except Exception:
+            pass
+    rsvg = shutil.which('rsvg-convert')
+    if rsvg:
+        try:
+            return subprocess.run([rsvg, '-w', '128', '-h', '128', '-f', 'png', path],
+                                  capture_output=True, timeout=20, check=True).stdout
+        except Exception:
+            pass
+    return None
+
+
+DEFS = ('<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2b35"/><stop offset="1" stop-color="#0b0b0f"/></linearGradient>'
+        '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        '<linearGradient id="h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6d28d9"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient>'
+        '<filter id="lum" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">'
+        '<feColorMatrix in="SourceGraphic" type="luminanceToAlpha" result="l0"/>'
+        '<feComponentTransfer in="l0" result="l"><feFuncA type="linear" slope="1.6" intercept="-0.4"/></feComponentTransfer>'
+        '<feComposite in="l" in2="SourceAlpha" operator="in" result="m"/>'
+        '<feFlood flood-color="#b794ff"/><feComposite in2="m" operator="in"/></filter>')
+TILE = ('<path d="M12 6h40a6 6 0 0 1 6 6v40a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6V12a6 6 0 0 1 6-6z" fill="url(#b)" stroke="#3a3a48" stroke-width=".9"/>'
+        '<rect x="14" y="6.6" width="36" height="1.6" rx=".8" fill="url(#h)"/>'
+        '<path d="M12 6.5h40a5.5 5.5 0 0 1 5.5 5.5v8C40 16 24 16 6.5 20.5V12A5.5 5.5 0 0 1 12 6.5z" fill="url(#g)"/>')
+
+
+def make_svg(icon, png, frame):
+    uri = 'data:image/png;base64,' + base64.b64encode(png).decode()
+    if frame:
+        img = f'<image x="17" y="18" width="30" height="30" xlink:href="{uri}" href="{uri}"/>'
+    else:
+        img = f'<image x="16" y="17" width="32" height="32" filter="url(#lum)" xlink:href="{uri}" href="{uri}"/>'
+    return (MARK + '\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+            f'width="64" height="64" viewBox="0 0 64 64"><!-- {icon} --><defs>{DEFS}</defs>{TILE}{img}</svg>\n')
+
+
+def write_atomic(path, text):
+    fd, tmp = tempfile.mkstemp(dir=OUT_DIR, prefix='.vv-icone-')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(text)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def refresh_theme():
+    theme_dir = os.path.join(HOME, '.local/share/icons', THEME)
+    cache = os.path.join(theme_dir, 'icon-theme.cache')
+    if os.path.exists(cache) and shutil.which('gtk-update-icon-cache'):
+        subprocess.run(['gtk-update-icon-cache', '-f', '-t', '-q', theme_dir], timeout=60)
+    os.utime(theme_dir, None)              # a new date on the folder: GNOME reads the icons again
+
+
+def main():
+    if os.geteuid() == 0:
+        sys.exit('vv-icone: it must not run as root.')
+    if not any(os.path.isfile(R(b + '/' + THEME + '/index.theme')) for b in ICON_BASES):
+        sys.exit('vv-icone: the ' + THEME + ' icon theme is not installed: nothing to do.')
+    os.makedirs(OUT_DIR, exist_ok=True)
+    generated = {f[:-4] for f in os.listdir(OUT_DIR) if f.endswith('.svg') and is_generated(os.path.join(OUT_DIR, f))}
+
+    if sys.argv[1:] == ['--remove']:
+        for icon in generated:
+            os.unlink(os.path.join(OUT_DIR, icon + '.svg'))
+        refresh_theme()
+        log(f'{len(generated)} icons removed.')
+        return
+    if sys.argv[1:]:
+        sys.exit('usage: vv-icone [--remove]')
+
+    exclude, frame = read_list('exclude'), read_list('frame')
+    apps = installed_icons()
+    made = kept = skipped = 0
+    for icon in sorted(apps):
+        target = os.path.join(OUT_DIR, icon + '.svg')
+        if icon in exclude or handmade(icon) or os.path.islink(target):
+            continue
+        want = 'frame' if icon in frame else 'light'
+        if icon in generated:
+            with open(target, encoding='utf-8', errors='replace') as f:
+                now = 'light' if 'filter="url(#lum)"' in f.read() else 'frame'
+            if now == want:
+                kept += 1
+                continue
+        src = find_source(icon)
+        png = png_bytes(src) if src else None
+        if not png:
+            if src:
+                skipped += 1
+            continue
+        write_atomic(target, make_svg(icon, png, want == 'frame'))
+        made += 1
+    removed = 0
+    for icon in generated:
+        if icon not in apps or icon in exclude:
+            os.unlink(os.path.join(OUT_DIR, icon + '.svg'))
+            removed += 1
+    if made or removed:
+        refresh_theme()
+    log(f'{made} icons made or redone, {kept} already right, {removed} removed.')
+    if skipped:
+        log(f'{skipped} icons skipped: converting them needs python3-gi or librsvg2-bin.')
+
+
+if __name__ == '__main__':
+    main()
