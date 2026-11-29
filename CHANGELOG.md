@@ -12,7 +12,8 @@ package, `vaevictis-tools` 1.5.0, and the rest as two commands: [docs/UPDATING.m
   ([docs/UPDATING.md](docs/UPDATING.md)).
 - **Debian's sources over https:** the image uses https for Debian's mirrors (`deb.debian.org`, `security.debian.org`),
   and so does the NVIDIA driver helper in the source file it writes. Debian's packages are signed, so http could not
-  change them; https also hides which packages a system installs.
+  change them; https also hides which packages a system installs. On a system installed from 1.1 or earlier the
+  package leaves the older NVIDIA driver helper as it is ([docs/UPDATING.md](docs/UPDATING.md)).
 - **Icons for new apps (`vv-icone`):** at every login, the apps that the VaeVictis-Dark theme does not draw get its look:
   the light parts of their own icon, in violet, on the theme's tile. It runs as each user, never as root; it writes only
   into the user's own icon folder and never touches an icon drawn for VaeVictis; a list keeps an app's own icon, another

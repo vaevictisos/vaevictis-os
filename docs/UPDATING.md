@@ -22,8 +22,12 @@ sudo apt install ./vaevictis-tools_1.5.0_all.deb
 ```
 
 It replaces the VPN helper and window (a tunnel name must start with a letter or a digit) and the NVIDIA driver helper
-(https in the source file it writes), each only if it is exactly a version VaeVictis shipped. Switch the VPN off
-before you install it: a tunnel whose name does not start with a letter or a digit (for example `_home`) no longer
+(https in the source file it writes), each only if it is exactly a version VaeVictis shipped. On a system installed
+from 1.0, 1.0.1 or 1.1 the NVIDIA driver helper is an older program and stays as it is: the package says it is "not a
+version VaeVictis shipped", read it as "not one this package replaces". If you install the NVIDIA driver with it
+later, run the command of point 2 again afterwards.
+
+Switch the VPN off before you install the package: a tunnel whose name does not start with a letter or a digit (for example `_home`) no longer
 shows in the VPN menu afterwards. Rename its file and it shows again:
 
 ```bash
