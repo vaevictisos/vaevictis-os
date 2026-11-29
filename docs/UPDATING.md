@@ -8,6 +8,43 @@ brings the rest up to date. You do **not** need a new ISO for this: the ISO is o
 VaeVictis has **no APT repository of its own** any more: it was closed with 1.2 ([why](APT-REPOSITORY.md)). A fix of
 VaeVictis's own tools, when one is needed, is published as a file in a release.
 
+## Installed from 1.3: what 1.3.1 brings
+
+**1. The fixed tools: `vaevictis-tools` 1.5.0.** The [1.3.1 release](https://github.com/vaevictisos/vaevictis-os/releases/tag/v1.3.1)
+has it. Download it with `SHA256SUMS`, `SHA256SUMS.asc` and `vaevictis-release-key.asc` into one folder, then in that folder:
+
+```bash
+gpg --show-keys vaevictis-release-key.asc        # the fingerprint must be 0A41158C1DD6718D3D3FFED068486B39B2A99993
+gpg --import vaevictis-release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS           # must say: Good signature
+sha256sum --ignore-missing -c SHA256SUMS         # each file you downloaded: OK
+sudo apt install ./vaevictis-tools_1.5.0_all.deb
+```
+
+It replaces the VPN helper and window (a tunnel name must start with a letter or a digit) and the NVIDIA driver helper
+(https in the source file it writes), each only if it is exactly a version VaeVictis shipped. The same package also
+updates 1.1 and 1.2 systems: use it in place of `vaevictis-tools` 1.4.0 in the command of the next section.
+
+**2. Debian's sources over https.** One command changes `http://deb.debian.org` and `http://security.debian.org` to
+https in every apt source file (also the one `vv-nvidia` wrote, if you installed the NVIDIA driver), then reloads the lists:
+
+```bash
+sudo sed -i -E 's#http://(deb|security)\.debian\.org#https://\1.debian.org#g' $(ls /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null) && sudo apt update
+```
+
+**3. Optional: icons for new apps (`vv-icone`).** Download `vv-icone` and `vv-icone.service` from the same release (they
+are in `SHA256SUMS` too), then in that folder:
+
+```bash
+sudo install -m 0755 vv-icone /usr/local/bin/vv-icone
+sudo install -m 0644 vv-icone.service /etc/systemd/user/vv-icone.service
+sudo systemctl --global enable vv-icone.service
+```
+
+Log out and back in. It runs at every login as each user, never as root (what it does, and how to undo it:
+the top of `/usr/local/bin/vv-icone`). To take it away: `vv-icone --remove` as each user, then
+`sudo systemctl --global disable vv-icone.service` and remove the two files.
+
 ## Installed from 1.1 or 1.2: what 1.3 brings, as three packages
 
 The [1.3 release](https://github.com/vaevictisos/vaevictis-os/releases/tag/v1.3) has them. Download them with

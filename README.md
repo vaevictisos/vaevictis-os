@@ -3,8 +3,9 @@
 A hardened **Debian 13 (trixie)** desktop for people who want to switch to Linux and protect their data better.
 Live USB, graphical desktop (GNOME), disk-encrypting installer. Free, open, and honest about what it does and does not do.
 
-**Status: 1.3, the current version.** Debian keeps the system updated; our own tools get fixes when needed, best effort (see below). Download page: <https://vaevictisos.org/>
+**Status: 1.3.1, the current version.** Debian keeps the system updated; our own tools get fixes when needed, best effort (see below). Download page: <https://vaevictisos.org/>
 
+**Installed 1.3?** The fixes of 1.3.1 come as one package and two commands: [docs/UPDATING.md](docs/UPDATING.md).
 **Installed 1.1 or 1.2?** What 1.3 brings comes as three packages in the
 [1.3 release](https://github.com/vaevictisos/vaevictis-os/releases/tag/v1.3): one command, in [docs/UPDATING.md](docs/UPDATING.md)
 (which also tells 1.1 systems how to remove the closed APT repository).
@@ -12,7 +13,7 @@ Live USB, graphical desktop (GNOME), disk-encrypting installer. Free, open, and 
 > **Before you download: what VaeVictis is, and what it is not**
 >
 > - **Debian underneath.** The kernel, the packages and the security updates come from Debian 13 and its security team.
-> - **A small layer of our own.** The installer, the VPN manager, the panic button, v-snap, Aurora and LinPaint+ are open source, written with AI assistants by a one-person hobby project, and reviewed with AI tools (Lumo 2.0 Max by Proton and Argon by Google). That is not an independent security audit.
+> - **A small layer of our own.** The installer, the VPN manager, the panic button, v-snap, vv-icone, Aurora and LinPaint+ are open source, written with AI assistants by a one-person hobby project, and reviewed with AI tools (Lumo 2.0 Max by Proton and Argon by Google). That is not an independent security audit.
 > - **As is, no warranty.** Free under GPL-3.0, without warranty of any kind. Not designed for high-risk use, such as people targeted by well-funded attackers. Keep backups: you use it at your own risk.
 >
 > Every protection described here is designed to reduce a risk; none is guaranteed (GPL-3.0, sections 15 and 16). Read the
