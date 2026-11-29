@@ -95,6 +95,9 @@ try:
 except h.ConfError as e: check("IPv6" in str(e), str(e))
 # names: fullmatch, no trailing newline
 check(h.valid_name("proton-ch1") and not h.valid_name("wg0\n") and not h.valid_name("../x") and not h.valid_name("a"*16), "names")
+# 1.3.1: the first character is a letter or a digit
+check(all(h.valid_name(n) for n in ("a", "9", "wg0", "proton-ch1", "a" * 15, "x.y_z=1+2-3"))
+      and not any(h.valid_name(n) for n in (".", "..", ".x", "-x", "--help", "_a", "=a", "+a", "")), "names: first character")
 
 # 1.3: IPv6 scope IDs refused (Python's ipaddress accepts "fe80::1%anything", and 1.2 copied that text to wg-quick)
 refuses(proton.replace("2a07:b944::2:2/128", "fe80::1%$(reboot)/64"), "scope")

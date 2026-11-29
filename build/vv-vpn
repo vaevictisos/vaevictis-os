@@ -19,7 +19,7 @@ INDEX = "/var/lib/vv-vpn/nodes"                  # names only, readable by every
 os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
 
 HELPER = "/usr/local/libexec/vv-vpn-helper"
-NAME_RE = re.compile(r"[A-Za-z0-9_=+.-]{1,15}")    # valid wg-quick interface names (used with fullmatch)
+NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_=+.-]{0,14}")    # names the helper accepts (used with fullmatch)
 POLL_SECONDS = 2
 KS_FLAG = "/run/vv-vpn/killswitch"               # exists while the kill switch is on (made by the helper)
 KS_PREF = os.path.expanduser("~/.config/vaevictis/vv-vpn-killswitch")   # "1" = ask for it at every connect
@@ -406,7 +406,7 @@ class VPNManager(Gtk.Window):
         name = name[:-5] if name.endswith(".conf") else name
         if not valid_name(name):
             self.set_msg("Invalid file name. Rename it using only letters, digits and _ = + . - "
-                         "(max 15 characters), e.g. work-vpn.conf")
+                         "(max 15 characters, starting with a letter or digit), e.g. work-vpn.conf")
             return
         try:
             with open(path, "rb") as fh:
