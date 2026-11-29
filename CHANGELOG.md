@@ -1,13 +1,15 @@
 # Changelog
 
-## 1.3.1 (unreleased)
+## 1.3.1 (2026-11-29)
 
 A small release: two fixes and one helper for the look, on Debian 13.8. Installed 1.3, 1.2 or 1.1? The fixes come as one
 package, `vaevictis-tools` 1.5.0, and the rest as two commands: [docs/UPDATING.md](docs/UPDATING.md).
 
 - **VPN:** a tunnel name must start with a letter or a digit. Names like `.`, `..` or `-x` were accepted. They could
   not leave `/etc/wireguard` (no `/` is allowed) and the helper runs only with the administrator's password, but other
-  programs could read a name starting with `-` as an option.
+  programs could read a name starting with `-` as an option. After the update a tunnel with such a name no longer
+  shows in the VPN menu: switch the VPN off before updating, then rename its file in `/etc/wireguard`
+  ([docs/UPDATING.md](docs/UPDATING.md)).
 - **Debian's sources over https:** the image uses https for Debian's mirrors (`deb.debian.org`, `security.debian.org`),
   and so does the NVIDIA driver helper in the source file it writes. Debian's packages are signed, so http could not
   change them; https also hides which packages a system installs.
@@ -16,6 +18,11 @@ package, `vaevictis-tools` 1.5.0, and the rest as two commands: [docs/UPDATING.m
   into the user's own icon folder and never touches an icon drawn for VaeVictis; a list keeps an app's own icon, another
   frames it in colour instead; `vv-icone --remove` takes them all away. The logos are recoloured on each PC: the image
   ships none.
+- **Cleaner image:** the 1.2 and 1.3 images also carried old copies of our own tools, left there by their builds:
+  when the `vaevictis-tools` package replaces a file, it keeps the old copy in `/var/lib/vaevictis-tools/backup`. Only
+  root can read that folder and nothing runs the copies, but some were VPN helpers with bugs fixed since. The 1.3.1
+  image has none. On a system installed from 1.2 or 1.3 the folder can go (it only keeps copies to go back to):
+  `sudo rm -rf /var/lib/vaevictis-tools/backup`.
 - **Smaller:** the repository's address (now `vaevictisos/vaevictis-os`) in the system identity, the packages and the
   release files.
 

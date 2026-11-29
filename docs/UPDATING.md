@@ -22,8 +22,16 @@ sudo apt install ./vaevictis-tools_1.5.0_all.deb
 ```
 
 It replaces the VPN helper and window (a tunnel name must start with a letter or a digit) and the NVIDIA driver helper
-(https in the source file it writes), each only if it is exactly a version VaeVictis shipped. The same package also
-updates 1.1 and 1.2 systems: use it in place of `vaevictis-tools` 1.4.0 in the command of the next section.
+(https in the source file it writes), each only if it is exactly a version VaeVictis shipped. Switch the VPN off
+before you install it: a tunnel whose name does not start with a letter or a digit (for example `_home`) no longer
+shows in the VPN menu afterwards. Rename its file and it shows again:
+
+```bash
+sudo mv /etc/wireguard/_home.conf /etc/wireguard/home.conf
+```
+
+The same package also updates 1.1 and 1.2 systems: use it in place of `vaevictis-tools` 1.4.0 in the command of the
+next section (and switch the VPN off first there too).
 
 **2. Debian's sources over https.** One command changes `http://deb.debian.org` and `http://security.debian.org` to
 https in every apt source file (also the one `vv-nvidia` wrote, if you installed the NVIDIA driver), then reloads the lists:
