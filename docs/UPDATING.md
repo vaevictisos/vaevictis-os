@@ -8,6 +8,33 @@ brings the rest up to date. You do **not** need a new ISO for this: the ISO is o
 VaeVictis has **no APT repository of its own** any more: it was closed with 1.2 ([why](APT-REPOSITORY.md)). A fix of
 VaeVictis's own tools, when one is needed, is published as a file in a release.
 
+## Installed from 1.1, 1.2, 1.3 or 1.3.1: what 1.4 brings
+
+The [1.4 release](https://github.com/vaevictisos/vaevictis-os/releases/tag/v1.4) has two packages. Download them with
+`SHA256SUMS`, `SHA256SUMS.asc` and `vaevictis-release-key.asc` into one folder, then in that folder:
+
+```bash
+gpg --show-keys vaevictis-release-key.asc        # the fingerprint must be 0A41158C1DD6718D3D3FFED068486B39B2A99993
+gpg --import vaevictis-release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS           # must say: Good signature
+sha256sum --ignore-missing -c SHA256SUMS         # each package: OK
+sudo apt install ./vaevictis-tools_1.6.0_all.deb ./vaevictis-hardening_1.4.0_all.deb
+```
+
+Then log out and back in. Read what they print: each one says what it changed and what it left alone.
+
+- **`vaevictis-tools` 1.6.0** replaces the NVIDIA driver helper on every system installed from 1.0 to 1.3.1 (it restarted
+  itself as root keeping your environment) and `v-snap`, each only if it is exactly a version VaeVictis shipped. On a
+  system that does not have `vaevictis-tools` 1.5.0 yet it also brings the VPN fix of 1.3.1: switch the VPN off before
+  you install it, and read point 1 of the next section.
+- **`vaevictis-hardening` 1.4.0** stops the audio server (PipeWire) from loading modules when a program asks for it. On a
+  system installed from 1.3 or 1.3.1 that is all it changes. On one installed from 1.1 or 1.2 it also brings the SSH,
+  firewall, kernel and Firefox settings of 1.3, as `vaevictis-hardening` 1.3.0 does (next sections). To check it:
+  `cat /etc/pipewire/pipewire-pulse.conf.d/90-vaevictis.conf` shows `pulse.allow-module-loading = false`.
+
+Coming from 1.3 or earlier? Points 2 and 3 of the next section (Debian's sources over https, icons for new apps) are
+not in these packages: do them too.
+
 ## Installed from 1.3: what 1.3.1 brings
 
 **1. The fixed tools: `vaevictis-tools` 1.5.0.** The [1.3.1 release](https://github.com/vaevictisos/vaevictis-os/releases/tag/v1.3.1)

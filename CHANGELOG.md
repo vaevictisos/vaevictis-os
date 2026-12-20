@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.4 (2026-12-20)
+
+Fixes from an AI-assisted review of all of VaeVictis's own code (Claude Opus 5.5 Extra by Anthropic; not an independent
+security audit), a new Welcome window and Debian's latest updates, with kernel 6.12.122. Installed 1.3.1, 1.3, 1.2 or
+1.1? The fixes come as two packages, `vaevictis-tools` 1.6.0 and `vaevictis-hardening` 1.4.0:
+[docs/UPDATING.md](docs/UPDATING.md).
+
+- **NVIDIA driver helper (`vv-nvidia`):** it restarted itself as root with `sudo -E`, which keeps the user's
+  environment. apt reads `APT_CONFIG` from it, so a program already running as the user could set that variable and get
+  its own commands run as root the next time an administrator used the helper and typed the password. Tested: a command
+  planted that way ran as root. It now restarts with plain `sudo`, called by its full path (`/usr/bin/sudo`), so that a
+  `sudo` placed earlier in the user's `PATH` cannot catch the password either. `vaevictis-tools` 1.6.0 replaces every copy
+  VaeVictis shipped, from 1.0 to 1.3.1.
+- **Aurora's sandbox and the audio server:** the sandbox has no network, but it reaches the PulseAudio socket of
+  PipeWire, which runs outside the sandbox, and PipeWire let any program ask it to load modules. Some of them open
+  network connections (tunnel-sink, rtp-send, native-protocol-tcp): a player taken over by a crafted file could have
+  sent data out that way. Tested: a program in a sandbox without network made PipeWire open a port and connect to a
+  server. Now PipeWire loads no module on a program's request (`/etc/pipewire/pipewire-pulse.conf.d/90-vaevictis.conf`);
+  with it the same request is refused ("Access denied"). Programs can no longer load audio modules with `pactl`; GNOME
+  does not need it.
+- **NVIDIA driver helper, smaller:** "undo" shows what it removes and asks for YES, as "install" does, and apt asks once
+  more after listing everything it removes (it removed every `nvidia-*` package at once, also ones installed by hand,
+  such as CUDA). A commented example line in `/etc/modprobe.d` no longer counts as a setting.
+- **v-snap:** before a restore it says that the secrets of the snapshot come back too (login and boot menu passwords,
+  VPN configs, SSH keys, sudo rules), and which commands change them again.
+- **Image checks (`vv-verify-iso`):** they also look for Wi-Fi profiles left in the image and check the audio setting.
+  Six checks that read a file through a pipe could have passed wrongly with a large file: fixed.
+- **Welcome window:** a new layout (the status of this computer as cards, the sections on the left), full screen, and
+  now also in the menu of applications. It still opens by itself only once, at the first login. Known: on a screen
+  narrower than about 1060 pixels (a small virtual machine) it cannot be maximized and its right edge goes past the
+  screen; it closes as usual. Fixed in the next version.
+- **Debian:** the image has Debian's updates of December 2026 (kernel 6.12.122, OpenSSL, Firefox ESR, LibreOffice,
+  FFmpeg, Samba and others) and one kernel only.
+
 ## 1.3.1 (2026-11-29)
 
 A small release: two fixes and one helper for the look, on Debian 13.8. Installed 1.3, 1.2 or 1.1? The fixes come as one
