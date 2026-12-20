@@ -201,6 +201,18 @@ put etc/security/limits.d/10-vaevictis-nocore.conf <<'EOF'
 * hard core 0
 EOF
 
+echo "== audio server (PipeWire): no module loading by programs (1.4)"
+# Aurora's sandbox has no network, but it gets the PulseAudio socket of PipeWire, which runs OUTSIDE the sandbox. By
+# default any client may ask PipeWire to load modules, and some of them open network connections (tunnel-sink, rtp-send,
+# native-protocol-tcp) or create files (pipe-sink): a program taken over inside the sandbox could send data out that way.
+put etc/pipewire/pipewire-pulse.conf.d/90-vaevictis.conf <<'EOF'
+# VaeVictis: programs may not load PulseAudio modules. A program in a sandbox (Aurora) could otherwise make PipeWire,
+# which runs outside the sandbox, open network connections. Remove this file to allow it again.
+pulse.properties = {
+    pulse.allow-module-loading = false
+}
+EOF
+
 echo "== panic button (GUI as the normal user + one tiny root helper)"
 if [ -f "$HERE/vv-panic" ] && [ -f "$HERE/vv-panic-action" ]; then
     for f in usr/local/bin/vv-panic etc/sudoers.d/99-vv-panic etc/sysctl.d/99-panic.conf; do bak "$CH/$f"; done
@@ -272,6 +284,7 @@ Applied
   files      crontab, cron directories and sshd_config readable by root only (kept across upgrades)
   modules    dccp sctp rds tipc ax25 netrom rose cramfs freevxfs jffs2 firewire-core cannot load
   core dumps off (kernel, systemd, PAM limits)
+  audio      PipeWire loads no modules on a program's request (a sandboxed program cannot make it open connections)
   sleep      hibernation masked (it would write RAM to disk); normal suspend still works
   panic      GUI as your user + a root helper allowed by one exact sudoers rule, administrators only (not a root GUI)
   boot menu  vv-grub-password: the installer always sets a GRUB password (start without it; edit and console need it)

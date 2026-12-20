@@ -1,3 +1,26 @@
+vaevictis-tools (1.6.0) unstable; urgency=medium
+
+  * NVIDIA driver helper: it restarted itself as root with "sudo -E", which
+    keeps the user's environment. apt reads APT_CONFIG from it, so a program
+    already running as the user could set that variable and get its own
+    commands run as root the next time an administrator used the helper's
+    launcher and typed the password. It now restarts with plain sudo, called
+    by its full path (/usr/bin/sudo), so that a "sudo" placed earlier in the
+    user's PATH cannot catch the password either.
+    Found by an AI-assisted review (Claude by Anthropic; not an independent
+    security audit) and tested on Debian 13. Every copy VaeVictis shipped is
+    replaced, also the one of 1.0 to 1.1.
+  * NVIDIA driver helper: "undo" shows what it removes and asks for YES, as
+    "install" does, and apt asks once more after listing everything it
+    removes (it removed every nvidia-* package at once, also ones installed
+    by hand); a commented example line in /etc/modprobe.d no longer counts
+    as a setting.
+  * v-snap: before a restore it says that the secrets of the snapshot come
+    back too (login and boot menu passwords, VPN configs, SSH keys, sudo
+    rules), and which commands change them again.
+
+ -- linuxtuts-website <292920559+linuxtuts-website@users.noreply.github.com>  Sun, 20 Dec 2026 09:00:00 +0100
+
 vaevictis-tools (1.5.0) unstable; urgency=low
 
   * VPN helper and VPN manager: a tunnel name must start with a letter or a

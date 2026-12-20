@@ -1,6 +1,8 @@
 #!/bin/sh
 # vaevictis-hardening: the 1.3 settings of SSH, the firewall, the kernel and Firefox, for systems installed from
-# VaeVictis OS 1.1 or 1.2. A file is replaced ONLY if it is exactly a version VaeVictis installed (or already this one);
+# VaeVictis OS 1.1 or 1.2, and (1.4) the PipeWire setting, for systems installed from 1.1, 1.2 or 1.3 (on a 1.3 system
+# every other file is already this one: nothing else changes). A file is replaced ONLY if it is exactly a version
+# VaeVictis installed (or already this one);
 # a file changed locally is left alone, with a message. Replaced files are kept in
 # /var/lib/vaevictis-hardening/backup/DATE/. Running it again (sudo dpkg-reconfigure vaevictis-hardening) is safe.
 set -e
@@ -307,6 +309,22 @@ case $(state "$FP" "$P/policies.json") in
         say "Firefox: no telemetry, no studies, strict tracking protection, no sponsored content (restart Firefox)" ;;
     *) say "Firefox: $FP already exists (your own policies): left alone; the VaeVictis ones are in $P/policies.json" ;;
 esac
+
+# ---- PipeWire (1.4): programs may not ask the audio server to load modules. Aurora's sandbox has no network, but it
+# gets PipeWire's PulseAudio socket, and PipeWire runs outside the sandbox: some modules open network connections.
+# Only a new file; one that is already there and different is left alone.
+PW=/etc/pipewire/pipewire-pulse.conf.d/90-vaevictis.conf
+if [ ! -x /usr/bin/pipewire-pulse ]; then
+    say "audio: PipeWire's PulseAudio server is not installed: nothing changed"
+else
+    case $(state "$PW" "$P/90-vaevictis-pipewire.conf") in
+        new) say "audio: already the 1.4 setting (no module loading by programs)" ;;
+        absent) put "$P/90-vaevictis-pipewire.conf" "$PW" 0644
+            say "audio: programs can no longer ask PipeWire to load modules. It applies at the next login, or now with:"
+            say "  systemctl --user restart pipewire-pulse   (run it as yourself, without sudo)" ;;
+        *) say "audio: $PW is already there and different (your own?): left alone; the VaeVictis one is in $P/90-vaevictis-pipewire.conf" ;;
+    esac
+fi
 
 [ -n "$BK" ] && say "previous files kept in $BK"
 exit 0

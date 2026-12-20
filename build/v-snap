@@ -332,7 +332,12 @@ restore_snap() {
     fi
 
     echo -e "\nThis OVERWRITES the running system with $(basename "$src") and deletes files"
-    echo "created after it. /home, /etc/fstab, /etc/crypttab, the disk key files, GRUB and the EFI partition are NOT touched."
+    echo "created after it. /home, /etc/fstab, /etc/crypttab, the disk key files, the boot loader (/boot/grub) and the EFI"
+    echo "partition are NOT touched."
+    echo "Everything else in /etc and /root comes back as it was in the snapshot too, SECRETS included: the login"
+    echo "passwords, the boot menu password (active again at once: update-grub runs below), VPN configs and keys,"
+    echo "SSH keys and sudo rules. If you changed any of them after the snapshot (for example after a break-in),"
+    echo "change them again right after the restart:  passwd,  sudo vv-grub-password,  your VPN and SSH keys."
     echo "Save your work first and reboot right after."
     read -rp "Type RESTORE to continue: " c
     [ "$c" = "RESTORE" ] || { echo "Cancelled."; return; }

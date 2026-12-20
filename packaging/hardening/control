@@ -1,12 +1,12 @@
 Package: vaevictis-hardening
-Version: 1.3.0
+Version: 1.4.0
 Architecture: all
 Maintainer: linuxtuts-website <292920559+linuxtuts-website@users.noreply.github.com>
 Depends: systemd
 Section: admin
 Priority: optional
 Homepage: https://vaevictisos.org
-Description: VaeVictis 1.3 settings for SSH, the firewall, the kernel and Firefox
+Description: VaeVictis settings for SSH, the firewall, the kernel, Firefox and audio
  For systems installed from VaeVictis OS 1.1 or 1.2: puts the settings of 1.3
  in place of the files those images installed, only where a file is exactly
  what VaeVictis shipped (a file changed locally is left alone, with a message):
@@ -22,6 +22,12 @@ Description: VaeVictis 1.3 settings for SSH, the firewall, the kernel and Firefo
     networks (NetworkManager keeps the connection to the internet loose).
   - Firefox ESR: system policies (no telemetry, no studies, strict tracking
     protection, no sponsored content), only if there are none yet.
+ .
+ For systems installed from 1.1, 1.2 or 1.3 (from version 1.4.0 of this
+ package): the audio server (PipeWire) no longer loads modules when a
+ program asks for it. The music player's sandbox has no network, but it
+ reaches the audio server, which runs outside the sandbox: some modules open
+ network connections. On a 1.3 system the other settings are already there.
  .
  What is not installed (an SSH server, nftables, Firefox) is skipped, never
  installed. The replaced files are kept in /var/lib/vaevictis-hardening/backup.

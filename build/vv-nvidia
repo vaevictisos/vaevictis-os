@@ -26,7 +26,9 @@ PKGS=(linux-headers-amd64 nvidia-driver nvidia-smi nvidia-settings nvidia-suspen
 
 die()  { echo "vv-nvidia: $*" >&2; exit 1; }
 warn() { echo "vv-nvidia: WARNING: $*" >&2; }
-need_root() { [ "$(id -u)" -eq 0 ] || exec sudo -E "$0" "$@"; }
+# (1.4) plain sudo, not "sudo -E" (the user's environment, APT_CONFIG for one, must not reach root), and by its full
+# path: a "sudo" placed earlier in the user's PATH (~/.local/bin) cannot catch the password
+need_root() { [ "$(id -u)" -eq 0 ] || exec /usr/bin/sudo "$0" "$@"; }
 
 gpus()      { lspci -nn 2>/dev/null | grep -iE 'VGA|3D controller|Display controller' || true; }
 nvidia_gpu(){ gpus | grep -qi '\[10de:'; }
@@ -169,10 +171,11 @@ cmd_install() {
     if ! grep -rqsE '^[[:space:]]*blacklist[[:space:]]+nouveau' "$mdir" /usr/lib/modprobe.d /lib/modprobe.d 2>/dev/null; then
         echo "blacklist nouveau" >> "$MODCONF.tmp"
     fi
-    if ! grep -rqsE 'nvidia-drm[[:space:]]+modeset=1' "$mdir" /usr/lib/modprobe.d /lib/modprobe.d 2>/dev/null; then
+    # (1.4) only real "options" lines count: a commented example ("#options ...") does not set anything
+    if ! grep -rqsE '^[[:space:]]*options[[:space:]]+nvidia[-_a-z]*drm[[:space:]].*modeset=1' "$mdir" /usr/lib/modprobe.d /lib/modprobe.d 2>/dev/null; then
         echo "options nvidia-drm modeset=1" >> "$MODCONF.tmp"
     fi
-    if ! grep -rqsE 'NVreg_PreserveVideoMemoryAllocations=1' "$mdir" /usr/lib/modprobe.d /lib/modprobe.d 2>/dev/null; then
+    if ! grep -rqsE '^[[:space:]]*options[[:space:]]+nvidia[-_a-z]*[[:space:]].*NVreg_PreserveVideoMemoryAllocations=1' "$mdir" /usr/lib/modprobe.d /lib/modprobe.d 2>/dev/null; then
         echo "options nvidia NVreg_PreserveVideoMemoryAllocations=1" >> "$MODCONF.tmp"
     fi
     if [ -s "$MODCONF.tmp" ]; then
@@ -204,11 +207,21 @@ cmd_install() {
 
 cmd_undo() {
     need_root undo
-    local p; p="$(nvidia_pkgs_installed)"
+    local p ans; p="$(nvidia_pkgs_installed)"
+    # (1.4) shown and confirmed first, as for install: the list holds EVERY installed nvidia-*/libnvidia-* package,
+    # also ones installed by hand (CUDA, container toolkit), and purge deletes their settings too
+    echo "This will:"
+    if [ -n "$p" ]; then echo "  1. remove (purge):  $(echo "$p" | tr '\n' ' ')"
+    else echo "  1. remove:          nothing, no NVIDIA packages are installed"; fi
+    echo "  2. delete           $MODCONF and $SRCFILE (if there)"
+    echo "  3. rebuild the initramfs: the open driver (nouveau) comes back at the next restart"
+    echo "apt then shows its own full list (also programs that need these packages) and asks once more."
+    read -rp "Type YES to proceed: " ans
+    [ "$ans" = "YES" ] || die "aborted, nothing changed."
     if [ -n "$p" ]; then
         echo "== removing: $(echo "$p" | tr '\n' ' ')"
         # shellcheck disable=SC2086
-        DEBIAN_FRONTEND=noninteractive apt-get purge -y $p
+        DEBIAN_FRONTEND=noninteractive apt-get purge $p      # no -y: apt asks, after showing everything it removes
     else
         echo "No NVIDIA packages installed."
     fi

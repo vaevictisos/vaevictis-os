@@ -1,3 +1,21 @@
+vaevictis-hardening (1.4.0) unstable; urgency=medium
+
+  * Audio server (PipeWire): programs can no longer ask it to load modules
+    (/etc/pipewire/pipewire-pulse.conf.d/90-vaevictis.conf). The sandbox of
+    the music player Aurora has no network, but it reaches PipeWire's
+    PulseAudio socket, and PipeWire runs outside the sandbox: some of its
+    modules open network connections (tunnel-sink, rtp-send,
+    native-protocol-tcp), so a player taken over by a crafted file could
+    have sent data out that way. Found by an AI-assisted review (Claude by
+    Anthropic; not an independent security audit) and tested: before, a
+    program in a sandbox without network made PipeWire open a port and
+    connect to a server; with this file the request is refused ("Access
+    denied"). It applies at the next login.
+  * Also for systems installed from 1.3, where the other settings of this
+    package are already in place.
+
+ -- linuxtuts-website <292920559+linuxtuts-website@users.noreply.github.com>  Sun, 20 Dec 2026 09:00:00 +0100
+
 vaevictis-hardening (1.3.0) unstable; urgency=medium
 
   * First version: the SSH, firewall, kernel and Firefox settings of

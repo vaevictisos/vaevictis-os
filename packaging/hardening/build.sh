@@ -28,7 +28,8 @@ files=(sshd-10-vaevictis.conf:etc/ssh/sshd_config.d/10-vaevictis.conf
        10-vaevictis-firewall.conf:etc/systemd/system/ssh.service.d/10-vaevictis-firewall.conf
        10-vaevictis-ssh.conf:etc/systemd/system/nftables.service.d/10-vaevictis-ssh.conf
        99-vaevictis-stealth.conf:etc/sysctl.d/99-vaevictis-stealth.conf
-       policies.json:etc/firefox/policies/policies.json)
+       policies.json:etc/firefox/policies/policies.json
+       90-vaevictis-pipewire.conf:etc/pipewire/pipewire-pulse.conf.d/90-vaevictis.conf)
 for e in "${files[@]}"; do [ -s "$fake/${e#*:}" ] || { echo "not written by the scripts: /${e#*:}" >&2; exit 1; }; done
 # the files must be the 1.3 ones (the postinst only knows how to replace the 1.1/1.2 versions with these)
 grep -qx 'PubkeyAcceptedAlgorithms ssh-ed25519,sk-ssh-ed25519@openssh.com' "$fake/etc/ssh/sshd_config.d/10-vaevictis.conf"
@@ -36,6 +37,7 @@ grep -qx 'Subsystem sftp /bin/false' "$fake/etc/ssh/sshd_config.d/10-vaevictis.c
 grep -q 'set ssh_open' "$fake/etc/nftables.conf"
 grep -qx 'net.ipv4.conf.\*.rp_filter = 1' "$fake/etc/sysctl.d/99-vaevictis-stealth.conf"
 python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$fake/etc/firefox/policies/policies.json"
+grep -qx '    pulse.allow-module-loading = false' "$fake/etc/pipewire/pipewire-pulse.conf.d/90-vaevictis.conf"
 if [ "$(id -u)" -eq 0 ] && command -v nft >/dev/null 2>&1; then nft -c -f "$fake/etc/nftables.conf"; fi
 sh -n "$here/postinst" && sh -n "$here/postrm"
 for e in "${files[@]}"; do grep -q "${e%%:*}" "$here/postinst" || { echo "postinst does not use ${e%%:*}" >&2; exit 1; }; done
