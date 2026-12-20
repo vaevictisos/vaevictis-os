@@ -6,8 +6,8 @@ vaevictis-hardening (1.4.0) unstable; urgency=medium
     PulseAudio socket, and PipeWire runs outside the sandbox: some of its
     modules open network connections (tunnel-sink, rtp-send,
     native-protocol-tcp), so a player taken over by a crafted file could
-    have sent data out that way. Found by an AI-assisted review (Claude by
-    Anthropic; not an independent security audit) and tested: before, a
+    have sent data out that way. Found by an AI-assisted review (Claude
+    Opus 5.5 Extra by Anthropic; not an independent security audit) and tested: before, a
     program in a sandbox without network made PipeWire open a port and
     connect to a server; with this file the request is refused ("Access
     denied"). It applies at the next login.

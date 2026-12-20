@@ -7,9 +7,9 @@ vaevictis-tools (1.6.0) unstable; urgency=medium
     launcher and typed the password. It now restarts with plain sudo, called
     by its full path (/usr/bin/sudo), so that a "sudo" placed earlier in the
     user's PATH cannot catch the password either.
-    Found by an AI-assisted review (Claude by Anthropic; not an independent
-    security audit) and tested on Debian 13. Every copy VaeVictis shipped is
-    replaced, also the one of 1.0 to 1.1.
+    Found by an AI-assisted review (Claude Opus 5.5 Extra by Anthropic; not
+    an independent security audit) and tested on Debian 13. Every copy
+    VaeVictis shipped is replaced, also the one of 1.0 to 1.1.
   * NVIDIA driver helper: "undo" shows what it removes and asks for YES, as
     "install" does, and apt asks once more after listing everything it
     removes (it removed every nvidia-* package at once, also ones installed
