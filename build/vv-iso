@@ -10,6 +10,8 @@
 #   vv-iso boot [bios|uefi]    boot the test disk alone: this is the INSTALLED system, no ISO
 #
 # Variables: VV_CHROOT (chroot path), VV_OUT (output dir), VV_BOOT_OPTS, VV_HARDEN_OPTS (kernel options)
+#            VV_PCAP=FILE  records what the VM sends and receives (names and addresses, not the whole contents: the first
+#                          600 bytes of each packet), to see what connects by itself. Read it with:  tcpdump -nr FILE
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$(realpath "$0")")" && pwd)"
@@ -140,7 +142,14 @@ cmd_run() {                                   # cmd_run bios|uefi [extra qemu ar
             echo "$newer" | sed 's/^/           /'
         fi
     fi
-    local args=(-m 4096 -smp 2 -vga virtio -display gtk -nic user,model=virtio-net-pci -usb -device usb-tablet)
+    local nic="user,model=virtio-net-pci" dump=()
+    if [ -n "${VV_PCAP:-}" ]; then
+        case "$VV_PCAP" in *,*) die "VV_PCAP: no comma in the file name, please" ;; esac
+        [ ! -e "$VV_PCAP" ] || die "VV_PCAP: $VV_PCAP already exists (QEMU would overwrite it)"
+        nic="user,id=n0,model=virtio-net-pci"; dump=(-object "filter-dump,id=dump0,netdev=n0,maxlen=600,file=$VV_PCAP")
+        echo "recording the network traffic of the VM in $VV_PCAP"
+    fi
+    local args=(-m 4096 -smp 2 -vga virtio -display gtk -nic "$nic" "${dump[@]}" -usb -device usb-tablet)
     if [ -n "$iso" ]; then args+=(-cdrom "$iso" -boot d); else args+=(-boot c); fi
     if [ -n "${VV_DISK:-}" ]; then args+=(-drive "file=$VV_DISK,if=virtio,format=qcow2"); fi
     if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then args+=(-enable-kvm -cpu host)

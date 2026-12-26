@@ -43,6 +43,7 @@ A Debian or Ubuntu machine with: `debootstrap`, `squashfs-tools`, `xorriso`, `mt
    the files changed in this build, packages, boot options, and that nothing personal is inside. It prints the SHA-256.
 8. **Test in a VM.** `./vv-iso run-uefi` (or `run` for BIOS). To try the installer on a blank virtual disk:
    `./vv-iso disk 40G && ./vv-iso install uefi`, then `./vv-iso boot uefi` to start the installed system.
+   `VV_PCAP=FILE ./vv-iso boot uefi` also records its network traffic: that is how we check what connects by itself.
    The tests in `tests/` run on any Linux machine (see `tests/README.md`).
 9. **Release.** `./vv-release VERSION [--add FILE]... [--sign --key FINGERPRINT]` refuses to continue if anything personal is still in the chroot, then writes
    `release/VERSION/` with the ISO, `SHA256SUMS` (+ GPG signature with `--sign`), CycloneDX SBOM, `PACKAGES.txt`, `SOURCES.txt`,
