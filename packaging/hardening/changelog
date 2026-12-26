@@ -1,3 +1,17 @@
+vaevictis-hardening (1.4.1) unstable; urgency=medium
+
+  * GNOME Software: no star ratings and reviews by default (a dconf default,
+    /etc/dconf/db/vaevictis.d/30-software-vaevictis; what a user sets for
+    himself wins). With them on, GNOME Software downloads the ratings from
+    odrs.gnome.org by itself, also when nobody opens it (seen on 1.4), and
+    asks for the reviews of an app with a code that stays the same for that
+    user on that computer. Our pages said that only the updates and the
+    clock connect by themselves: that was wrong.
+  * Also for systems installed from 1.4, where the other settings of this
+    package are already in place.
+
+ -- linuxtuts-website <292920559+linuxtuts-website@users.noreply.github.com>  Sat, 26 Dec 2026 18:45:00 +0100
+
 vaevictis-hardening (1.4.0) unstable; urgency=medium
 
   * Audio server (PipeWire): programs can no longer ask it to load modules

@@ -1,7 +1,8 @@
 #!/bin/sh
 # vaevictis-hardening: the 1.3 settings of SSH, the firewall, the kernel and Firefox, for systems installed from
 # VaeVictis OS 1.1 or 1.2, and (1.4) the PipeWire setting, for systems installed from 1.1, 1.2 or 1.3 (on a 1.3 system
-# every other file is already this one: nothing else changes). A file is replaced ONLY if it is exactly a version
+# every other file is already this one: nothing else changes), and (1.4.1) GNOME Software without ratings, for systems
+# installed from 1.1 to 1.4. A file is replaced ONLY if it is exactly a version
 # VaeVictis installed (or already this one);
 # a file changed locally is left alone, with a message. Replaced files are kept in
 # /var/lib/vaevictis-hardening/backup/DATE/. Running it again (sudo dpkg-reconfigure vaevictis-hardening) is safe.
@@ -323,6 +324,28 @@ else
             say "audio: programs can no longer ask PipeWire to load modules. It applies at the next login, or now with:"
             say "  systemctl --user restart pipewire-pulse   (run it as yourself, without sudo)" ;;
         *) say "audio: $PW is already there and different (your own?): left alone; the VaeVictis one is in $P/90-vaevictis-pipewire.conf" ;;
+    esac
+fi
+
+# ---- GNOME Software (1.4.1): no star ratings and reviews. With them on, it downloads the ratings from odrs.gnome.org by
+# itself and asks for the reviews of an app with a code that stays the same for that user on that computer. A default
+# in the dconf database of VaeVictis: what a user set for himself wins.
+GS=/etc/dconf/db/vaevictis.d/30-software-vaevictis
+if [ ! -x /usr/bin/gnome-software ]; then
+    say "software: GNOME Software is not installed: nothing changed"
+elif ! command -v dconf >/dev/null 2>&1 || ! grep -qs '^system-db:vaevictis' /etc/dconf/profile/user; then
+    say "software: this system has no VaeVictis defaults (system-db:vaevictis in /etc/dconf/profile/user): nothing changed"
+else
+    case $(state "$GS" "$P/30-software-vaevictis") in
+        new) say "software: already the 1.4.1 setting (no star ratings and reviews)"; dconf update || true ;;
+        absent) put "$P/30-software-vaevictis" "$GS" 0644
+            if dconf update; then
+                say "software: GNOME Software without star ratings and reviews, from the next login"
+                say "  (to have them back: the command is in $GS)"
+            else
+                say "software: the setting is written, but 'dconf update' failed: run  sudo dconf update"
+            fi ;;
+        *) say "software: $GS is already there and different (your own?): left alone; the VaeVictis one is in $P/30-software-vaevictis" ;;
     esac
 fi
 

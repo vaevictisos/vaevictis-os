@@ -1,12 +1,12 @@
 Package: vaevictis-hardening
-Version: 1.4.0
+Version: 1.4.1
 Architecture: all
 Maintainer: linuxtuts-website <292920559+linuxtuts-website@users.noreply.github.com>
 Depends: systemd
 Section: admin
 Priority: optional
 Homepage: https://vaevictisos.org
-Description: VaeVictis settings for SSH, the firewall, the kernel, Firefox and audio
+Description: VaeVictis settings for SSH, firewall, kernel, Firefox, audio, Software
  For systems installed from VaeVictis OS 1.1 or 1.2: puts the settings of 1.3
  in place of the files those images installed, only where a file is exactly
  what VaeVictis shipped (a file changed locally is left alone, with a message):
@@ -28,6 +28,10 @@ Description: VaeVictis settings for SSH, the firewall, the kernel, Firefox and a
  program asks for it. The music player's sandbox has no network, but it
  reaches the audio server, which runs outside the sandbox: some modules open
  network connections. On a 1.3 system the other settings are already there.
+ .
+ For systems installed from 1.1 to 1.4 (from version 1.4.1 of this package):
+ GNOME Software without star ratings and reviews. With them on, it connects to
+ odrs.gnome.org by itself. What a user sets for himself wins.
  .
  What is not installed (an SSH server, nftables, Firefox) is skipped, never
  installed. The replaced files are kept in /var/lib/vaevictis-hardening/backup.
