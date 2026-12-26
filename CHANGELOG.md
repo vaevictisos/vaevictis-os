@@ -23,7 +23,9 @@ The fixes come as two packages, `vaevictis-tools` 1.6.1 and `vaevictis-hardening
 - **Live session, "compatibility" entry:** the option that tells systemd not to switch on swap partitions it finds by itself
   (`systemd.gpt_auto=0`) was missing there. We have not seen it happen, but we say that nothing on your disks changes until you
   install: now this entry has the option like the others.
-- **VPN manager:** the title of its window is no longer cut.
+- **VPN manager:** the title of its window is no longer cut, and with the kill switch on it no longer says that nothing leaves the
+  PC: the connection to the VPN server and DHCP do. The rules are the same.
+- **Smaller words in the tools:** a few sentences of the installer, Welcome, v-snap and Panic promised more than what is true.
 - **Corrected in our pages, no change in the system:** the installer takes a whole disk, not single partitions, and does not
   accept `/var` as a separate one; the kill switch is off until you switch it on, and off after a restart until you connect
   again; the programs in the sandbox can read the normal files of your home and change those in your data folders; a system

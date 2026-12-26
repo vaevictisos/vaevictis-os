@@ -24,6 +24,11 @@ vaevictis-tools (1.6.1) unstable; urgency=medium
     if it were. The title bar is readable. It fits a small screen (the known
     problem of 1.4: below about 1060 pixels its right edge was cut off).
   * VPN manager: the title of its window is no longer cut ("VaeVictis VP...").
+    With the kill switch on it said that nothing leaves the PC: the connection
+    to the VPN server and DHCP do, so it now says that the traffic is blocked.
+    The rules of the kill switch are the same.
+  * Welcome, v-snap and Panic: a few sentences said more than what is true
+    ("an installed system never logs in by itself"). Only words change.
 
  -- linuxtuts-website <292920559+linuxtuts-website@users.noreply.github.com>  Sat, 26 Dec 2026 18:00:00 +0100
 

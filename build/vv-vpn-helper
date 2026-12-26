@@ -622,7 +622,7 @@ def abort_up(name, conf, guard, msg):
         os.remove(conf)
     except FileNotFoundError:
         pass
-    fail(msg + ("\nThe kill switch stays on: nothing leaves this PC." if guard else ""))
+    fail(msg + ("\nThe kill switch stays on: your traffic is still blocked." if guard else ""))
 
 
 def cmd_up(name, want_ks):
@@ -643,7 +643,7 @@ def cmd_up(name, want_ks):
     if blocked and not full_tunnel(sections):
         fail("Not connected: the kill switch is on, and this config does not carry all traffic (connecting it would "
              "release the kill switch for everything else). Release the kill switch first, or connect a config that "
-             "carries all traffic.\nThe kill switch stays on: nothing leaves this PC.")
+             "carries all traffic.\nThe kill switch stays on: your traffic is still blocked.")
     if want_ks and not full_tunnel(sections):
         fail("The kill switch needs a full-tunnel config (AllowedIPs = 0.0.0.0/0). "
              "Connect without the kill switch, or use another config.")
@@ -651,13 +651,13 @@ def cmd_up(name, want_ks):
         endpoints = resolve_endpoints(sections, allow_dns=not blocked, cached=load_cache(name), ipv6=ipv6)
         text, dns, search = runtime_conf(sections, endpoints, ipv6)
     except ConfError as e:
-        fail(f"Not connected: {e}." + ("\nThe kill switch stays on: nothing leaves this PC." if blocked else ""))
+        fail(f"Not connected: {e}." + ("\nThe kill switch stays on: your traffic is still blocked." if blocked else ""))
     if not ipv6 and any(":" in x for sec, items in sections for k, v in items
                         if k in ("address", "allowedips", "dns") for x in _items(v)):
         print("IPv6 is off on this system: the IPv6 entries of the config are not used.", file=sys.stderr)
     if guard and not ks_install(name, list(endpoints.values())):
         fail("Not connected: the kill switch could not be set." +
-             ("\nThe previous kill switch stays on: nothing leaves this PC." if blocked else ""))
+             ("\nThe previous kill switch stays on: your traffic is still blocked." if blocked else ""))
     save_cache(name, endpoints)                       # so that "connect again" works under the kill switch, also if
                                                       # this first attempt fails
 
@@ -673,7 +673,7 @@ def cmd_up(name, want_ks):
         except FileNotFoundError:
             pass
         if guard:
-            print("Not connected. The kill switch stays on: nothing leaves this PC. Connect again, "
+            print("Not connected. The kill switch stays on: your traffic is still blocked. Connect again, "
                   "or release the kill switch to use your normal connection.", file=sys.stderr)
         sys.exit(rc)
     outside = dns_outside(name, dns) if full_tunnel(sections) else []

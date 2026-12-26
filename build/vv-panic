@@ -88,7 +88,7 @@ class PanicWindow(Gtk.Window):
         self.lbl_error.set_no_show_all(True)
         box.pack_start(self.lbl_error, False, False, 0)
 
-        cancel = Gtk.Button(label="Safe Abort  (Esc)")
+        cancel = Gtk.Button(label="Cancel  (Esc)")
         cancel.get_style_context().add_class("safe-btn")
         cancel.connect("clicked", lambda *_: self.destroy())
         box.pack_start(cancel, False, False, 0)

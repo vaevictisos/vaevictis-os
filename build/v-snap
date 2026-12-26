@@ -81,7 +81,7 @@ pick_folder() {      # pick_folder "window title"
 choose_storage() {
     local ans dir
     echo -e "\nSnapshot storage: $SNAP_DIR"
-    echo "  On the system disk it protects from a bad update only; on an external disk it also protects from a disk failure."
+    echo "  On the system disk it helps after a bad update only; on an external disk also after a disk failure."
     echo "  An external disk must be encrypted (LUKS): the snapshots hold the secrets of this system."
     read -rp "Press ENTER to keep it, B to browse for a folder (disk, USB stick...), or type a full path: " ans
     case "$ans" in

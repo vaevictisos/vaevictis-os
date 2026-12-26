@@ -41,7 +41,8 @@ the installer), automatic security updates, no telemetry, and a few honest tools
   it is closed. A hidden link to a place outside the home is covered only if its name is one of the known ones. Until 1.4 the sandbox
   covered a list of known names, and new places such as `~/.config/mozilla` (Firefox 147 and later) were not on it: fixed in 1.4.1.
 - **A VPN without its kill switch.** It is off until you switch it on, and off after a restart until you connect again. It works
-  only with a config that sends all traffic through the tunnel. A virtual machine attached directly to the network card (macvtap)
+  only with a config that sends all traffic through the tunnel. The connection to the VPN server itself and DHCP, which the network
+  needs, are let through. A virtual machine attached directly to the network card (macvtap)
   does not pass through the PC's firewall: the kill switch does not cover it.
 - **Malicious firmware**, hardware implants, or a compromised Debian archive.
 - **Browser fingerprinting and web tracking** beyond uBlock Origin and Firefox's strict tracking protection.

@@ -182,7 +182,7 @@ def checks():
         ("Kernel pointers hidden", "kernel.kptr_restrict", {"2"}, "Kernel addresses are hidden from every user (kptr_restrict=2)."),
         ("dmesg restricted", "kernel.dmesg_restrict", {"1"}, "Only root can read the kernel log (dmesg_restrict=1)."),
         ("Unprivileged BPF", "kernel.unprivileged_bpf_disabled", {"1", "2"}, "Normal users cannot load BPF programs into the kernel."),
-        ("ptrace limited", "kernel.yama.ptrace_scope", {"1", "2", "3"}, "A process cannot read the memory of another one it did not start (Yama)."),
+        ("ptrace limited", "kernel.yama.ptrace_scope", {"1", "2", "3"}, "Without root, a program cannot read the memory of another one it did not start (Yama)."),
     ):
         val = sysctl(key)
         c.append((name, val if val is not None else "n/a", "ok" if val in good else "warn",
@@ -224,7 +224,7 @@ def checks():
     if states:
         bad = sorted(n for n, v in states.items() if v.startswith("Vulnerable"))
         c.append(("CPU vulnerabilities", "none open" if not bad else f"{len(bad)} open", "ok" if not bad else "warn",
-                  f"Kernel mitigations checked for {len(states)} known CPU flaws." + (f" Open: {', '.join(bad)}." if bad else "")))
+                  f"As the kernel reports them: {len(states)} known CPU flaws checked." + (f" Open: {', '.join(bad)}." if bad else "")))
     mc = rd("/sys/devices/system/cpu/cpu0/microcode/version")
     if mc:
         c.append(("CPU microcode", mc, "info", "Revision loaded at boot; intel-microcode and amd64-microcode keep it current."))
@@ -233,7 +233,7 @@ def checks():
     al = gdm_autologin()
     if live:
         c.append(("Automatic login", "live session", "info",
-                  "The live session logs in by itself, by design. An installed system never does."))
+                  "The live session logs in by itself, by design. An installed system asks for the password, unless you change that."))
     elif al:
         c.append(("Automatic login", "ON", "warn",
                   "The login screen lets someone in WITHOUT a password (" + ", ".join(al) + "). Put a # before those lines in "
@@ -248,8 +248,8 @@ def checks():
     if temp:
         shown += f" (+{temp} temporary UDP)"
     c.append(("Listening ports", shown, "ok" if not extra else "warn",
-              "Everything reachable from the network, read from the kernel right now. Temporary UDP sockets above "
-              "port 32768 are programs such as browsers talking to servers: they accept no connections and are not counted."))
+              "Ports where a program waits for connections. UDP ports above 32768 are shown apart: "
+              "browsers and VPNs use them to talk to a server."))
 
     c.append(("Kernel", platform.release(), "info", "Debian's own kernel with security updates (apt)."))
     return c
@@ -317,12 +317,12 @@ APPS = (
     ("VPN", "WireGuard manager. IMPORT your provider's .conf file, then CONNECT. Privileged actions go through a small "
             "checked helper (polkit, your password), never through the app itself; WireGuard itself runs in a sandbox "
             "that can only configure the network. Configs with commands (PostUp...) are refused."),
-    ("Aurora", "Offline audio player. It runs in a sandbox with no network access."),
+    ("Aurora", "Offline audio player. It runs in a sandbox with no network of its own."),
     ("Linpaint", "Dark MS-Paint-style editor: pencil, brush, spray, eraser, fill, picker, text and shapes. "
                  "Takes screenshots (full screen or area, with a delay) and opens them for editing."),
     ("Snap", "Incremental snapshots with hardlinks (rsync) for ext4, xfs and btrfs: system snapshot (with the kernels, "
              "without /home), folder backup, list, delete and restore. Run 'sudo v-snap'. Installed systems only. "
-             "On the system disk it protects from a bad update; on an external disk also from a dead disk. "
+             "On the system disk it helps after a bad update; on an external disk also after a dead disk. "
              "Snapshots hold the system's secrets, so an external disk must be encrypted (LUKS)."),
     ("NVIDIA driver", "Optional: replaces the open driver (nouveau) with NVIDIA's proprietary one, on an installed system "
                       "with network and Secure Boot off. It shows your cards first, asks before changing anything, "
@@ -344,7 +344,7 @@ AGAIN = "in a terminal: vv-welcome --force" if _HIDDEN else "VaeVictis Welcome, 
 STEPS = (
     ("Update the system", "Security updates come from Debian. Install them now, then about once a week.",
      "sudo apt update && sudo apt upgrade"),
-    ("Take a first snapshot", "v-snap copies the system as it is now, so a bad update can be undone. Keep the snapshots "
+    ("Take a first snapshot", "v-snap copies the system as it is now, to go back to it after a bad update. Keep the snapshots "
      "on this disk, or on an external disk that is encrypted (LUKS): they hold the secrets of the system.",
      "sudo v-snap      then  1) System snapshot"),
     ("Import your VPN", "Open VaeVictis VPN, IMPORT the WireGuard .conf file of your provider, then CONNECT. With the "

@@ -234,7 +234,7 @@ case "${HARDEN_IN,,}" in n|no) HARDEN=0 ;; *) HARDEN=1 ;; esac
 
 # ---------------------------------------------------------------- disk encryption
 echo
-echo "Disk encryption (LUKS2): your files are unreadable without a passphrase, for example if the computer is stolen."
+echo "Disk encryption (LUKS2): made to keep your files unreadable without the passphrase if the computer is stolen while it is off."
 echo "  - You type the passphrase at EVERY start, before the login screen. If you forget it, the data is lost for good."
 echo "  - /boot and the EFI partition stay unencrypted: the computer needs them to ask for the passphrase."
 echo "  - Swap is encrypted with a random key at every start, so hibernation is not available."
@@ -409,7 +409,7 @@ done
 LUKS_PASS=""
 if [ "$ENC" -eq 1 ]; then
     echo
-    echo "Encryption passphrase: you type it at every start, so choose something you will remember. Nobody can recover your data without it."
+    echo "Encryption passphrase: you type it at every start, so choose something you will remember. If you forget it, we cannot recover your data."
     echo "Three or four words with spaces (for example: blue river morning coffee) are easy to remember and hard to guess."
     echo "Letters, digits and spaces only: symbols and accents are typed differently by this live session and by the boot prompt,"
     echo "and a passphrase that cannot be typed again at start would lock you out of your own disk."
