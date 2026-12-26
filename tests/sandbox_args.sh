@@ -19,7 +19,7 @@ python3 -c "import socket,os,sys; p=sys.argv[1]; s=socket.socket(socket.AF_UNIX)
 
 su tester -s /bin/bash -c "
 set -e; cd '$H'
-mkdir -p bin dotfiles Documents Downloads sshreal
+mkdir -p bin dotfiles Documents Downloads sshreal .config/mozilla .config/fontconfig .cache/mozilla .mozilla .some-new-program
 touch bin/myscript dotfiles/bashrc Documents/a.pdf a.pdf sshreal/id_ed25519 .profile
 ln -s '$H/dotfiles/bashrc' .bashrc; ln -s '$H/sshreal' .ssh
 ln -s '$H/dotfiles/bashrc' Downloads/readme.pdf; ln -s '$H/dotfiles' Downloads/album; ln -s '$H/bin/myscript' Downloads/s.pdf
@@ -44,6 +44,11 @@ has --ro-bind /tmp/sbargs-real.pdf                # /tmp: read only
 has --bind "$H/Documents"                         # normal folder of the home (also as a relative path): writable
 has --bind "$H/a.pdf"                             # normal file directly in the home: that file
 has1 --tmpfs "$H/sshreal"                         # a secret moved behind a link: hidden at its real place
+# 1.6.1: everything hidden is covered, whatever its name, and the covers are read-only
+for d in .config .cache .local .mozilla .some-new-program; do has1 --tmpfs "$H/$d"; has1 --remount-ro "$H/$d"; done
+has --ro-bind "$H/.config/fontconfig"             # shown again: fonts
+has --bind "$H/.config/VaeVictis"                 # the program's own settings: writable
+hasnt "^--remount-ro$(printf '\034')$H/.config/VaeVictis"
 hasnt "^--bind $H/bin"; hasnt "^--bind $H/dotfiles"; hasnt "^--bind $H$(printf '\034')"; hasnt "^--bind $RT"
 hasnt "environ"; hasnt "^--bind $H/.profile"
 case "$prog" in *"/bin/true $H/.profile $H/bin/myscript $H/dotfiles/bashrc"*"/tmp/sbargs-real.pdf "*) n=$((n+1)) ;;
