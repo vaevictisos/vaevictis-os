@@ -134,12 +134,16 @@ From 1.0 or 1.0.1: [docs/FROM-1.0.md](docs/FROM-1.0.md).
 
 ## Network activity
 
-No telemetry, no analytics. By default, only Debian's updates (`apt` and GNOME Software) and the clock (time sync) connect by
-themselves; the programs you start connect to what they need.
+No telemetry, no analytics. By default the system connects by itself only to Debian's servers (updates and package lists, with
+`apt` and GNOME Software, which also loads pictures of the apps) and to the time servers of Debian's pool (the clock). The programs
+you start connect to what they need. We check this by recording the traffic of a virtual machine (`VV_PCAP`, in
+[docs/BUILDING.md](docs/BUILDING.md)).
 
 - **GNOME Software: star ratings and reviews are off** (since 1.4.1). With them on, it downloads the ratings from
   `odrs.gnome.org` by itself, and asks for the reviews of an app with a code that stays the same for your user on that PC. You want
   them back? `gsettings set org.gnome.software review-server 'https://odrs.gnome.org/1.0/reviews/api'`
+- **Location is off.** GNOME's location service still looks up the name of its server (`api.beacondb.net`) in your DNS when the
+  desktop starts. It connects to it only if you switch Location on in Settings and an app, or GNOME itself, asks where you are.
 - **The VPN manager** asks `ifconfig.me` for your public IP only when you press its button.
 
 Firefox ESR has system policies (`/etc/firefox/policies/policies.json`): no telemetry, no studies,
