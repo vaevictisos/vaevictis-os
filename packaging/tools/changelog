@@ -15,7 +15,8 @@ vaevictis-tools (1.6.1) unstable; urgency=medium
     never written to the disk, also on installed systems, which have a swap
     partition by default. It now says whether the swap is encrypted. When a
     protection is not active, its card says so instead of describing it as
-    if it were. The title bar is readable.
+    if it were. The title bar is readable. It fits a small screen (the known
+    problem of 1.4: below about 1060 pixels its right edge was cut off).
   * VPN manager: the title of its window is no longer cut ("VaeVictis VP...").
 
  -- linuxtuts-website <292920559+linuxtuts-website@users.noreply.github.com>  Sat, 26 Dec 2026 18:00:00 +0100

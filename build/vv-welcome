@@ -256,7 +256,7 @@ def checks():
 
 
 # ---------------------------------------------------------------- UI helpers
-def lab(text, cls, wrap=False, selectable=False, chars=70):
+def lab(text, cls, wrap=False, selectable=False, chars=70, ellipsize=False):
     w = Gtk.Label(label=text)
     w.set_xalign(0)
     for c in cls.split():
@@ -265,6 +265,8 @@ def lab(text, cls, wrap=False, selectable=False, chars=70):
         w.set_line_wrap(True)
         w.set_max_width_chars(chars)
     w.set_selectable(selectable)
+    if ellipsize:
+        w.set_ellipsize(3)                    # Pango END: "..." instead of a wider window
     return w
 
 
@@ -285,7 +287,7 @@ def hdr(text, top=10):
 def page():
     b = box(spacing=12)
     sw = Gtk.ScrolledWindow()
-    sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)    # long command lines scroll, never widen the window
     sw.add(b)
     return sw, b
 
@@ -387,7 +389,7 @@ class Welcome(Gtk.Window):
         names.pack_start(lab(("Hardened live environment" if live else "Hardened desktop") +
                              f"  \u00b7  Debian 13  \u00b7  kernel {platform.release()}" +
                              # only the live session is stateless: an installed system keeps what you do
-                             ("  \u00b7  Stateless. Stealth. Brutal." if live else ""), "sub"), False, False, 0)
+                             ("  \u00b7  Stateless. Stealth. Brutal." if live else ""), "sub", ellipsize=True), False, False, 0)
         head.pack_start(names, True, True, 0)
         self.pill = box(False, 8, "pill")
         self.pill.set_valign(Gtk.Align.CENTER)
