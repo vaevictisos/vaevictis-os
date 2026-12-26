@@ -33,6 +33,8 @@ The fixes come as two packages, `vaevictis-tools` 1.6.1 and `vaevictis-hardening
   with encryption.
 - **Image checks (`vv-verify-iso`):** they also check the sandbox, GNOME Software and the automatic updates.
 - **Debian:** the image has Debian's security updates up to 26 December 2026 (among them `sudo` and WebKitGTK).
+- **Known problem:** while the installer or `v-snap` copies files, the percentage runs ahead and shows 99% long before the end. The
+  copy goes on: wait for the message that says it is finished. The fix is ready and goes into the next version.
 
 ## 1.4 (2026-12-20)
 
