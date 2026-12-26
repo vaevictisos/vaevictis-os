@@ -9,7 +9,9 @@
 #     so nothing can be planted where programs start from at login (.bashrc, .profile, autostart, .local/bin ...);
 #   - every hidden file and folder of the home (names starting with ".") is covered: SSH and GPG keys, keyrings, password
 #     stores, browser and mail profiles, caches, histories. Only fonts, icons and graphics caches are shown again (1.6.1:
-#     before, a list of known names was hidden, and a program that moved its data to a new place was not covered);
+#     before, a list of known names was hidden, and a program that moved its data to a new place was not covered).
+#     Limits: a new hidden folder made directly in the home while the program runs is visible until it is closed, and a
+#     hidden link to a place outside the home is covered only if its name is one of the known secrets;
 #   - USB disks (/media, /run/media) and /mnt stay usable;
 #   - D-Bus only through a filter that allows exactly what the program needs (or no D-Bus at all);
 #   - the screen only through Wayland, where a program sees nothing of the others (LinPaint+ needs X11: Tk has no

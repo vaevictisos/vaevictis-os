@@ -1,14 +1,20 @@
 vaevictis-tools (1.6.1) unstable; urgency=medium
 
-  * App sandbox (Aurora, LinPaint+): every hidden file and folder of the home
-    is now covered, whatever its name; only fonts, icons and graphics caches
-    are shown again, read only. Before, a list of known names was hidden.
+  * App sandbox (Aurora, LinPaint+): the hidden files and folders of the home
+    are now covered whatever their name; fonts, icons, graphics caches and
+    the names of the data folders are shown again, read only. Before, a list
+    of known names was hidden.
     Firefox 147 and later keep a new profile in ~/.config/mozilla, no longer
     in ~/.mozilla: it was not on the list, so on systems where Firefox was
     first started with one of those versions a program taken over inside the
-    sandbox could read the browser profile. The sandbox has no network, so it
-    could not send it out by itself. Caches and the data of other programs
-    were readable too. Found while checking what we say against the code.
+    sandbox could read the browser profile. The sandbox has no network of its
+    own. Caches and the data of other programs were readable too. Found while
+    checking what we say against the code.
+    Limits: a hidden folder with a new name, created directly in the home
+    while the program runs, is visible until the program is closed; a hidden
+    link to a place outside the home is covered only if its name is a known
+    one; normal folders (Documents, Music...) stay readable, and the data
+    folders writable, as before.
   * The covered folders are read-only: a program cannot save something there
     and lose it when it closes.
   * Welcome window, now in this package too: the Swap card said that memory is
