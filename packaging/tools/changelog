@@ -1,3 +1,25 @@
+vaevictis-tools (1.6.1) unstable; urgency=medium
+
+  * App sandbox (Aurora, LinPaint+): every hidden file and folder of the home
+    is now covered, whatever its name; only fonts, icons and graphics caches
+    are shown again, read only. Before, a list of known names was hidden.
+    Firefox 147 and later keep a new profile in ~/.config/mozilla, no longer
+    in ~/.mozilla: it was not on the list, so on systems where Firefox was
+    first started with one of those versions a program taken over inside the
+    sandbox could read the browser profile. The sandbox has no network, so it
+    could not send it out by itself. Caches and the data of other programs
+    were readable too. Found while checking what we say against the code.
+  * The covered folders are read-only: a program cannot save something there
+    and lose it when it closes.
+  * Welcome window, now in this package too: the Swap card said that memory is
+    never written to the disk, also on installed systems, which have a swap
+    partition by default. It now says whether the swap is encrypted. When a
+    protection is not active, its card says so instead of describing it as
+    if it were. The title bar is readable.
+  * VPN manager: the title of its window is no longer cut ("VaeVictis VP...").
+
+ -- linuxtuts-website <292920559+linuxtuts-website@users.noreply.github.com>  Sat, 26 Dec 2026 18:00:00 +0100
+
 vaevictis-tools (1.6.0) unstable; urgency=medium
 
   * NVIDIA driver helper: it restarted itself as root with "sudo -E", which

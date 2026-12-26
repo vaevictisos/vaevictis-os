@@ -13,12 +13,12 @@ out="$root/dist"
 # NAME-in-the-payload:FILE-in-build/
 files=(vv-sandbox:vv-sandbox vv-vpn-helper:vv-vpn-helper vv-vpn:vv-vpn org.vaevictis.vpn.policy:org.vaevictis.vpn.policy
        v-snap:v-snap vv-panic:vv-panic vv-panic-action:vv-panic-action vv-pdf:vv-pdf.py linpaint:linpaint.py
-       vv-nvidia:vv-nvidia)
+       vv-nvidia:vv-nvidia vv-welcome:vv-welcome)
 
 for e in "${files[@]}"; do [ -f "$root/build/${e#*:}" ] || { echo "missing: build/${e#*:}" >&2; exit 1; }; done
 bash -n "$root/build/vv-sandbox" && bash -n "$root/build/v-snap" && sh -n "$root/build/vv-panic-action" && bash -n "$root/build/vv-nvidia"
 python3 -c 'import ast, sys; [ast.parse(open(p, encoding="utf-8").read(), p) for p in sys.argv[1:]]' \
-    "$root/build/vv-vpn-helper" "$root/build/vv-vpn" "$root/build/vv-panic" "$root/build/vv-pdf.py" "$root/build/linpaint.py"
+    "$root/build/vv-vpn-helper" "$root/build/vv-vpn" "$root/build/vv-panic" "$root/build/vv-pdf.py" "$root/build/linpaint.py" "$root/build/vv-welcome"
 sh -n "$here/postinst" && sh -n "$here/postrm"
 # every payload file must be listed in the postinst
 for e in "${files[@]}"; do grep -q " ${e%%:*} " "$here/postinst" || { echo "postinst does not list ${e%%:*}" >&2; exit 1; }; done
@@ -44,7 +44,7 @@ size_kb=$(find "$stage/usr" -type f -printf '%s\n' | awk '{s += $1} END {print i
 find "$stage" -exec touch -h -d "@$epoch" {} +
 mkdir -p "$out"
 deb="$out/vaevictis-tools_${version}_all.deb"
-dpkg-deb --root-owner-group -Zxz -b "$stage" "$deb" >/dev/null
+dpkg-deb --root-owner-group --threads-max=1 -Zxz -b "$stage" "$deb" >/dev/null
 ( cd "$out" && sha256sum "$(basename "$deb")" > "$(basename "$deb").sha256" )
 echo "Built: $deb"
 cat "$deb.sha256"
