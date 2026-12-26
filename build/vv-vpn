@@ -33,7 +33,8 @@ headerbar, .titlebar {
     background: #0a0a0b; background-image: none; color: #c9c9d1; border-bottom: 1px solid #2a2a32;
     box-shadow: none; min-height: 34px;
 }
-headerbar .title, .titlebar .title { font-family: "IBM Plex Mono", monospace; font-size: 12px; letter-spacing: 3px; color: #c9c9d1; }
+/* no letter-spacing here: GTK does not count it and cuts the title ("VaeVictis VP...") */
+headerbar .title, .titlebar .title { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: #c9c9d1; }
 headerbar button.titlebutton { background: transparent; border: none; color: #9a9aa6; }
 headerbar button.titlebutton:hover { background: #16161b; color: #ffffff; }
 label.brand { font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 500; letter-spacing: 3px; color: #b794ff; }

@@ -19,7 +19,8 @@ OUT="${VV_OUT:-$HERE/iso-out}"
 BOOT_OPTS="${VV_BOOT_OPTS:-boot=live components}"      # no "quiet" anywhere (test or release): boot messages stay visible
 # Hardening that works on ordinary hardware. Deliberately NOT here: lockdown=, module.sig_enforce (break NVIDIA),
 # mitigations=nosmt (halves the threads), iommu=force (crashes on some firmware).
-# systemd.gpt_auto=0 stops systemd from switching on swap partitions it finds on the host's disks.
+# systemd.gpt_auto=0 stops systemd from switching on swap partitions it finds on the host's disks. It is not hardening but
+# "the live session leaves your disks alone": the compatibility entry has it too (1.4.1).
 HARDEN_OPTS="${VV_HARDEN_OPTS:-ipv6.disable=1 slab_nomerge init_on_alloc=1 init_on_free=1 page_alloc.shuffle=1 randomize_kstack_offset=on vsyscall=none debugfs=off tsx=off systemd.gpt_auto=0}"
 
 die() { echo "vv-iso: $*" >&2; exit 1; }
@@ -72,7 +73,7 @@ menuentry "VaeVictis OS (live, hardened, safe graphics)" {
     initrd /live/initrd.img
 }
 menuentry "VaeVictis OS (live, compatibility: no extra hardening, IPv6 on)" {
-    linux  /live/vmlinuz $BOOT_OPTS$Q
+    linux  /live/vmlinuz $BOOT_OPTS$Q systemd.gpt_auto=0
     initrd /live/initrd.img
 }
 EOF

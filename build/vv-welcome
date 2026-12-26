@@ -20,11 +20,17 @@ SSHD_DROPIN = "/etc/ssh/sshd_config.d/10-vaevictis.conf"
 HARDEN_FLAGS = ["slab_nomerge", "init_on_alloc=1", "init_on_free=1", "page_alloc.shuffle=1",
                 "randomize_kstack_offset=on", "vsyscall=none", "debugfs=off", "tsx=off"]
 
+# "brand" (not "title"): GTK gives the window's own title label the class "title", and it must keep the look of the title bar
 CSS = b"""
+.vvw headerbar, .vvw .titlebar { background: #0b0b0f; background-image: none; border-bottom: 1px solid #1f1f28; box-shadow: none; }
+/* no letter-spacing here: GTK does not count it and cuts the title ("VaeVictis OS Harden...") */
+.vvw headerbar .title, .vvw .titlebar .title { color: #c9c9d1; font-family: "IBM Plex Mono", monospace; font-size: 12px; }
+.vvw headerbar button.titlebutton { background: transparent; border: none; color: #9a9aa6; padding: 4px; }
+.vvw headerbar button.titlebutton:hover { background: #16161b; color: #ffffff; }
 window.vvw { background-color: #0b0b0f; color: #e4e4ea; font-family: "IBM Plex Sans", Cantarell, sans-serif; }
 .vvw .header { padding: 16px 24px; border-bottom: 1px solid #1f1f28; }
 .vvw .tile { background-color: #17171f; border: 1px solid #2e2e3a; border-radius: 10px; padding: 6px; }
-.vvw label.title { font-size: 19px; font-weight: bold; letter-spacing: 1px; }
+.vvw label.brand { font-size: 19px; font-weight: bold; letter-spacing: 1px; }
 .vvw label.sub   { color: #9a9aa8; font-size: 12px; font-family: "IBM Plex Mono", monospace; }
 .vvw .pill       { padding: 7px 14px; border-radius: 999px; background-color: #11231b; border: 1px solid #1f4a37; }
 .vvw .pill.warn  { background-color: #2a2110; border-color: #5a4417; }
@@ -127,25 +133,50 @@ def listening():
     return seen, len(temp)
 
 
+def swap_card(live):
+    """(value, status, explanation). An installed system has a swap partition by default: encrypted with a key made new at
+    every start when the disk is encrypted (the installer), otherwise readable on the disk."""
+    names = [ln.split()[0] for ln in (rd("/proc/swaps", "") or "").splitlines()[1:] if ln.strip()]
+    if not names:
+        return ("off", "ok", "No swap: the contents of memory are not written to the disk." +
+                (" The live system uses swap only if asked to (swap=true)." if live else ""))
+    kinds = []
+    for n in names:
+        dev = os.path.basename(os.path.realpath(n))
+        uuid = rd(f"/sys/block/{dev}/dm/uuid", "") or ""
+        kinds.append("ram" if dev.startswith("zram") else "newkey" if uuid.startswith("CRYPT-PLAIN") else
+                     "crypt" if uuid.startswith("CRYPT-") else "clear")
+    if "clear" in kinds:
+        return ("not encrypted", "warn", "When memory is full, parts of it are written to the disk and stay readable there. "
+                                         "Disk encryption is chosen in the installer.")
+    if "crypt" in kinds:
+        return ("encrypted", "ok", "What memory writes to the disk is encrypted.")
+    if "newkey" in kinds:
+        return ("encrypted", "ok", "What memory writes to the disk is encrypted with a key made new at every start.")
+    return ("in memory", "ok", "Swap is kept in memory (zram): it is not written to the disk.")
+
+
 def checks():
     """[(name, value, status, explanation)]  status: ok | warn | info"""
     c = []
     toks = set((rd("/proc/cmdline", "") or "").split())
 
-    swaps = [ln for ln in (rd("/proc/swaps", "") or "").splitlines()[1:] if ln.strip()]
-    c.append(("Swap", "off" if not swaps else f"ON ({len(swaps)})", "ok" if not swaps else "warn",
-              "No swap: RAM contents are never written to disk. The live system only uses swap if asked to (swap=true)."))
+    c.append(("Swap", *swap_card("boot=live" in toks)))
 
     v6 = os.path.exists("/proc/sys/net/ipv6")
     c.append(("IPv6", "enabled" if v6 else "disabled", "info" if v6 else "ok",
-              "Boot option ipv6.disable=1 removes the IPv6 stack: smaller network attack surface. "
-              "The 'compatibility' boot entry keeps it on."))
+              ("IPv6 is on, but the firewall has no rules for it: it does not work through the firewall." if v6 else
+               "Boot option ipv6.disable=1 removes the IPv6 stack: smaller network attack surface.") +
+              (" The 'compatibility' boot entry keeps it on." if "boot=live" in toks else "")))
 
     present = [f for f in HARDEN_FLAGS if f in toks]
     c.append(("Hardened boot options", f"{len(present)}/{len(HARDEN_FLAGS)}",
               "ok" if len(present) == len(HARDEN_FLAGS) else "info",
               "Memory is wiped on allocation and free, allocator caches are not merged or predictable, "
-              "legacy vsyscall, debugfs and TSX are off."))
+              "legacy vsyscall, debugfs and TSX are off." if len(present) == len(HARDEN_FLAGS) else
+              "Not all are on: " + ("the 'compatibility' boot entry leaves them out." if "boot=live" in toks else
+                                    "they are a choice of the installer. Missing: " +
+                                    ", ".join(f.split("=")[0] for f in HARDEN_FLAGS if f not in toks) + ".")))
 
     for name, key, good, text in (
         ("Kernel pointers hidden", "kernel.kptr_restrict", {"2"}, "Kernel addresses are hidden from every user (kptr_restrict=2)."),
@@ -154,15 +185,18 @@ def checks():
         ("ptrace limited", "kernel.yama.ptrace_scope", {"1", "2", "3"}, "A process cannot read the memory of another one it did not start (Yama)."),
     ):
         val = sysctl(key)
-        c.append((name, val if val is not None else "n/a", "ok" if val in good else "warn", text))
+        c.append((name, val if val is not None else "n/a", "ok" if val in good else "warn",
+                  text if val in good else f"Not in place: VaeVictis sets {key} to {min(good)}."))
 
     cp = sysctl("kernel.core_pattern") or ""
     c.append(("Core dumps", "off" if cp.startswith("|/bin/false") else "on", "ok" if cp.startswith("|/bin/false") else "warn",
-              "Crashing programs leave no memory dump on disk."))
+              "Crashing programs leave no memory dump on disk." if cp.startswith("|/bin/false") else
+              "Not in place: a program that crashes can leave a copy of its memory on the disk."))
 
     aa = rd("/sys/module/apparmor/parameters/enabled")
     c.append(("AppArmor", "enabled" if aa == "Y" else "off", "ok" if aa == "Y" else "warn",
-              "Mandatory access control confines programs that ship an AppArmor profile."))
+              "Mandatory access control confines programs that ship an AppArmor profile." if aa == "Y" else
+              "Not running: programs are not confined by their AppArmor profiles."))
 
     lock = rd("/sys/kernel/security/lockdown", "") or ""
     m = re.search(r"\[(\w+)\]", lock)
@@ -172,14 +206,15 @@ def checks():
     port = ssh_port()
     for unit, label, text in (
         ("nftables", "Firewall (nftables)", "Incoming connections are dropped; outgoing traffic is allowed. See the Network tab."),
-        ("ssh", "SSH server", f"Port {port}, ed25519 keys only, no root, no sftp, only members of group 'sshusers' (nobody yet)."),
+        ("ssh", "SSH server", f"Port {port}, ed25519 keys only, no root, no sftp, only members of group 'sshusers'."),
         ("fail2ban", "fail2ban", "Bans an address for 1 hour after 3 failed SSH logins in 10 minutes."),
     ):
         st = run("systemctl", "is-active", unit) or "unknown"
         if unit == "ssh" and st != "active" and (run("systemctl", "is-enabled", unit) or "") in ("disabled", "masked"):
             c.append((label, "off", "ok", "Switched off: nothing listens for SSH. To use it, see the Network tab."))
             continue
-        c.append((label, st, "ok" if st == "active" else "warn", text))
+        c.append((label, st, "ok" if st == "active" else "warn", text if st == "active" else
+                  f"Not running. To see why: systemctl status {unit}"))
 
     vdir = "/sys/devices/system/cpu/vulnerabilities"
     try:
@@ -300,6 +335,10 @@ APPS = (
                  "They do nothing on real hardware."),
 )
 
+# how to open this window again: up to 1.3.1 its entry was hidden from the menu (NoDisplay=true)
+_HIDDEN = re.search(r"^NoDisplay=true", rd("/usr/share/applications/vv-welcome.desktop", "") or "", re.M)
+AGAIN = "in a terminal: vv-welcome --force" if _HIDDEN else "VaeVictis Welcome, in the menu"
+
 STEPS = (
     ("Update the system", "Security updates come from Debian. Install them now, then about once a week.",
      "sudo apt update && sudo apt upgrade"),
@@ -307,10 +346,10 @@ STEPS = (
      "on this disk, or on an external disk that is encrypted (LUKS): they hold the secrets of the system.",
      "sudo v-snap      then  1) System snapshot"),
     ("Import your VPN", "Open VaeVictis VPN, IMPORT the WireGuard .conf file of your provider, then CONNECT. With the "
-     "kill switch on, nothing leaves this computer outside the tunnel.", None),
+     "kill switch on, the firewall is set to block what would leave outside the tunnel.", None),
     ("Keep your passwords in KeePassXC", "One encrypted file on this computer, nothing synced anywhere. Keep a copy of "
      "it on an encrypted external disk.", None),
-    ("Come back to the Status page", "After a big change, open this window again from the menu (VaeVictis Welcome) "
+    ("Come back to the Status page", f"After a big change, open this window again ({AGAIN}) "
      "and press Refresh: every value is read again from the running system.", None),
 )
 
@@ -325,6 +364,8 @@ class Welcome(Gtk.Window):
         self.set_default_size(1100, 720)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.maximize()                                          # full screen, as asked: the cards fill the width
+        # the dark variant of the GTK theme for what the CSS does not cover (the title bar)
+        Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
         prov = Gtk.CssProvider()
         prov.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(
@@ -342,10 +383,11 @@ class Welcome(Gtk.Window):
         head.pack_start(tile, False, False, 0)
         names = box(spacing=2)
         names.set_valign(Gtk.Align.CENTER)
-        names.pack_start(lab("VaeVictis OS", "title"), False, False, 0)
+        names.pack_start(lab("VaeVictis OS", "brand"), False, False, 0)
         names.pack_start(lab(("Hardened live environment" if live else "Hardened desktop") +
-                             f"  \u00b7  Debian 13  \u00b7  kernel {platform.release()}  \u00b7  Stateless. Stealth. Brutal.",
-                             "sub"), False, False, 0)
+                             f"  \u00b7  Debian 13  \u00b7  kernel {platform.release()}" +
+                             # only the live session is stateless: an installed system keeps what you do
+                             ("  \u00b7  Stateless. Stealth. Brutal." if live else ""), "sub"), False, False, 0)
         head.pack_start(names, True, True, 0)
         self.pill = box(False, 8, "pill")
         self.pill.set_valign(Gtk.Align.CENTER)
@@ -389,8 +431,8 @@ class Welcome(Gtk.Window):
         self.stack.add_named(self._apps_page(), "apps")
         self.stack.add_named(self._first_page(), "first")
         row = box(False, 12)
-        row.pack_start(lab("This window opens by itself only once, at the first login. To open it again: "
-                           "VaeVictis Welcome, in the menu.", "small", wrap=True), True, True, 0)
+        row.pack_start(lab(f"This window opens by itself only once, at the first login. To open it again: {AGAIN}.",
+                           "small", wrap=True), True, True, 0)
         ok = Gtk.Button(label="Got it")
         ok.get_style_context().add_class("primary")
         ok.connect("clicked", lambda *_: self.destroy())
@@ -466,7 +508,8 @@ class Welcome(Gtk.Window):
         b.pack_start(lab("FIREWALL (nftables)", "h"), False, False, 0)
         b.pack_start(lab(
             f"Incoming: everything is dropped except DHCP replies, the ICMP messages "
-            f"that IPv4 needs to work, and SSH (port {port}) only while it runs, at most 4 new connections a minute from one address. "
+            f"that IPv4 needs to work, DNS and DHCP requests of your own virtual machines, and SSH (port {port}) only while it "
+            "runs, at most 4 new connections a minute from one address. "
             "Outgoing traffic is not blocked, so every program can reach any port or server. "
             "Dropped incoming packets are logged, at most 3 lines a minute.", "dim", wrap=True), False, False, 0)
         b.pack_start(lab("sudo nft list ruleset\nsudo journalctl -k | grep vv-drop", "code", selectable=True), False, False, 0)

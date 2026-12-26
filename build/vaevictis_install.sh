@@ -577,7 +577,7 @@ for entry in "${SORTED[@]}"; do
 done
 
 # ---------------------------------------------------------------- copying the system
-log "Copying system to disk (Stateless mode)..."
+log "Copying the system to the disk..."
 RSYNC_EXCL=(
     "--exclude=/dev/*" "--exclude=/proc/*" "--exclude=/sys/*" "--exclude=/tmp/*"
     "--exclude=/run/*" "--exclude=/mnt/*" "--exclude=/media/*" "--exclude=/lost+found"
