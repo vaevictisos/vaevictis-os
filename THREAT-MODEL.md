@@ -8,8 +8,8 @@ the hardware can defeat any of them. VaeVictis is provided as is, without warran
 
 ## Who it is for
 
-A person leaving Windows or macOS who wants a desktop with protective defaults: no open ports, encrypted disk, automatic security
-updates, no telemetry, and a few honest tools (VPN, password manager, snapshots).
+A person leaving Windows or macOS who wants a desktop with protective defaults: no open ports, disk encryption (you can decline it in
+the installer), automatic security updates, no telemetry, and a few honest tools (VPN, password manager, snapshots).
 
 ## What it is meant to protect against
 
@@ -17,10 +17,10 @@ updates, no telemetry, and a few honest tools (VPN, password manager, snapshots)
 |---|---|
 | Remote attackers scanning the internet | Nothing listens by default; incoming traffic is dropped; SSH off (if you turn it on: ed25519 keys only, its port opened by the firewall only while it runs, rate limited, fail2ban) |
 | Your laptop is lost or stolen while powered off | LUKS2 on root and `/home`, encrypted swap, if you chose encryption in the installer |
-| A malicious song or image | Aurora and LinPaint+ run in a sandbox: no network, system and home read-only except the data folders, keys and browser profiles hidden, D-Bus filtered. PDFs open in Debian's viewer, outside this sandbox |
+| A malicious song or image | Aurora and LinPaint+ run in a sandbox: no network of its own, the system read-only, the hidden files and folders of the home covered (keys, keyrings, browser profiles, settings and caches of other programs), D-Bus filtered. They can read the normal files of the home and change those in the data folders. PDFs open in Debian's viewer, outside this sandbox |
 | Someone at the keyboard changing the start options to skip the login | GRUB password: starting needs none, editing the entries or the GRUB console does |
-| Memory-corruption exploitation | `init_on_alloc`/`init_on_free`, `slab_nomerge`, `randomize_kstack_offset`, `vsyscall=none`, restricted `dmesg`, BPF, ptrace, kernel pointers |
-| Network snooping on public Wi-Fi | WireGuard VPN manager; its kill switch is designed to block everything outside the tunnel, also for virtual machines and during a reconnect. You must trust the VPN provider: import configuration files only from a provider you trust. VaeVictis rejects scripts inside them, but cannot vouch for the provider |
+| Memory-corruption exploitation | `init_on_alloc`/`init_on_free`, `slab_nomerge`, `randomize_kstack_offset`, `vsyscall=none`, restricted `dmesg`, BPF, ptrace, kernel pointers. The first four are boot options: on in the live session, on in the installed system unless you declined them in the installer |
+| Network snooping on public Wi-Fi | WireGuard VPN manager; its kill switch, when you switch it on, is designed to block what goes outside the tunnel, also during a reconnect and for the virtual machines on libvirt's networks (limits below). You must trust the VPN provider: import configuration files only from a provider you trust. VaeVictis rejects scripts inside them, but cannot vouch for the provider |
 | A bug in the VPN tools turned against the system | Configs read with a whitelist (no commands); every value is written again in its standard form and checked a second time before WireGuard reads it; one server per config, and a config that sends all traffic through the tunnel must name a DNS server that is reached through it; WireGuard runs in a systemd sandbox with only `CAP_NET_ADMIN` and a read-only system |
 | Known bugs in installed software | Automatic security updates from Debian. VaeVictis has no package repository of its own since 1.2 ([why](docs/APT-REPOSITORY.md)): fixes of its own tools come as files of a GitHub release |
 | Metadata leaks in documents you share | mat2 |
@@ -35,10 +35,16 @@ updates, no telemetry, and a few honest tools (VPN, password manager, snapshots)
   configuration with its password. The GRUB password stops changes made at the boot menu only. A firmware (BIOS/UEFI) password
   and no booting from USB make the attack much harder.
 - **A malicious or compromised root**, or malware running as your user that waits for you to type your password.
-- **Programs outside the sandbox** (LibreOffice, and anything you install yourself) opening malicious files; inside the sandbox a
-  malicious file can still change files in your data folders.
+- **Programs outside the sandbox** (LibreOffice, the PDF viewer, and anything you install yourself) opening malicious files.
+- **Everything inside the sandbox.** A malicious file opened there can still read the normal files and folders of your home and
+  change those in your data folders. A new hidden folder created directly in the home while the program runs is visible to it until
+  it is closed. A hidden link to a place outside the home is covered only if its name is one of the known ones. Until 1.4 the sandbox
+  covered a list of known names, and new places such as `~/.config/mozilla` (Firefox 147 and later) were not on it: fixed in 1.4.1.
+- **A VPN without its kill switch.** It is off until you switch it on, and off after a restart until you connect again. It works
+  only with a config that sends all traffic through the tunnel. A virtual machine attached directly to the network card (macvtap)
+  does not pass through the PC's firewall: the kill switch does not cover it.
 - **Malicious firmware**, hardware implants, or a compromised Debian archive.
-- **Browser fingerprinting and web tracking** beyond uBlock Origin.
+- **Browser fingerprinting and web tracking** beyond uBlock Origin and Firefox's strict tracking protection.
 
 ## Removed in 1.1: the HIDS
 

@@ -1,7 +1,7 @@
 # Can you read shell or Python? We need your eyes
 
-VaeVictis OS is Debian 13 with a small layer of our own on top. That layer was written with an AI assistant (Claude)
-by a one-person hobby project. The maintainer is not a programmer.
+VaeVictis OS is Debian 13 with a small layer of our own on top. That layer was written with AI assistants (Gemini for
+the first versions of the desktop apps, Claude for the rest) by a one-person hobby project. The maintainer is not a programmer.
 
 So far it has had AI-assisted reviews only (not an independent security audit) and automatic checks.
 **No person has ever reviewed it.** That is what we are asking for.
@@ -13,8 +13,8 @@ from the shortest to the longest:
 |---|---|---|---|
 | `build/vv-panic-action` | sh, 26 lines | Cuts the network and powers off | sudoers rule, no password |
 | `build/vv-grub-password` | bash, 164 lines | Sets the boot menu password | `sudo` |
-| `build/vv-nvidia` | bash, 244 lines | Installs or removes the NVIDIA driver from Debian | `sudo -E` |
-| `build/v-snap` | bash, 383 lines | Snapshots with rsync, restore of the system | `sudo` |
+| `build/vv-nvidia` | bash, 257 lines | Installs or removes the NVIDIA driver from Debian | `sudo` |
+| `build/v-snap` | bash, 388 lines | Snapshots with rsync, restore of the system | `sudo` |
 | `build/vv-vpn-helper` | Python, 773 lines | WireGuard backend and kill switch | `pkexec` (polkit) |
 | `build/vaevictis_install.sh` | bash, 955 lines | The installer, with optional LUKS encryption | root in the live session |
 

@@ -21,14 +21,14 @@ the documented limits in [THREAT-MODEL.md](THREAT-MODEL.md).
 
 ## Supported versions
 
-Only the latest release: fixes on a best-effort basis, with no guaranteed response time. Older releases (and the HIDS of 1.0 and 1.0.1) receive no fixes. See [DISCLAIMER.md](DISCLAIMER.md).
+Fixes go into the latest release, on a best-effort basis, with no guaranteed response time. When a fix can also reach installed systems, it comes as a package of that release, so far for systems installed from 1.1 on ([docs/UPDATING.md](docs/UPDATING.md)); there is no promise that every fix will. 1.0 and 1.0.1 (and their HIDS) receive no fixes beyond [docs/FROM-1.0.md](docs/FROM-1.0.md). See [DISCLAIMER.md](DISCLAIMER.md).
 
 ## Code review welcome
 
 The code has not been audited by an independent third party: a professional audit costs thousands of euros, which a hobby
-project with no income cannot afford. In October 2026 it was reviewed with AI tools (Lumo 2.0 Max by Proton and Argon by
-Google); the problems confirmed were fixed in 1.2 (for systems installed from 1.1: `vaevictis-tools` 1.2.0 and 1.3.0, Aurora 1.1.3; see the changelog). That is not an independent
-security audit: AI reviews miss problems and report problems that do not exist. Reviews of the parts that run as root are especially
+project with no income cannot afford. It was reviewed with AI tools: in October 2026 with Lumo 2.0 Max by Proton and Argon by
+Google (the problems confirmed were fixed in 1.2), in December 2026 with Claude Opus 5.5 Extra by Anthropic (fixed in 1.4); see
+the [changelog](CHANGELOG.md). That is not an independent security audit: AI reviews miss problems and report problems that do not exist. Reviews of the parts that run as root are especially
 welcome: `build/vv-vpn-helper`, `build/vaevictis_install.sh`, `build/v-snap`, `build/vv-grub-password`, `build/vv-panic-action`,
 and the sandbox `build/vv-sandbox`. Report anything security-relevant privately, as described above.
 

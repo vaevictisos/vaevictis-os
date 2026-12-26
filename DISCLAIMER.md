@@ -14,7 +14,7 @@ licence already says, and adds what you should know before you use it.
   by AI assistants, directed and tested by the maintainer.
 - **Never audited.** No independent security expert has checked the code: a professional audit costs thousands of euros,
   which a project with no income cannot pay. It was only reviewed with AI tools (Lumo 2.0 Max by Proton and Argon by Google,
-  October 2026), which miss problems: it may contain bugs and security holes that nobody has found yet.
+  October 2026; Claude Opus 5.5 Extra by Anthropic, December 2026), which miss problems: it may contain bugs and security holes that nobody has found yet.
 - **No guarantees.** Provided as is, without warranty of any kind. Do not rely on it where your safety, your freedom or your
   money are at stake: it is not designed for high-risk use. You use VaeVictis at your own risk.
 
@@ -50,7 +50,7 @@ get expert advice.
 ## Your responsibility
 
 - **Verify your download** (checksum and signature, see the README) before you use it.
-- **Back up your data.** The installer erases the disk or partitions you select. A forgotten disk passphrase cannot be
+- **Back up your data.** The installer erases the whole disk you select. A forgotten disk passphrase cannot be
   recovered.
 - Try it first from the USB stick or in a virtual machine; keep the system updated; read the threat model.
 - You decide whether VaeVictis OS is suitable for your needs, and you use it at your own risk.
@@ -58,8 +58,8 @@ get expert advice.
 ## No support obligation
 
 This is a one-person, best-effort project. There is no obligation to provide support, updates, fixes or new features,
-and no response time; fixes come only when possible. Only the latest release is maintained;
-older releases (and the HIDS of 1.0 and 1.0.1) receive no fixes. The project may be discontinued at any time.
+and no response time; fixes come only when possible. Fixes go into the latest release; for systems installed from
+older ones they come as packages only when possible, and 1.0 and 1.0.1 (and their HIDS) receive none. The project may be discontinued at any time.
 
 ## Third-party software and information
 
@@ -68,7 +68,7 @@ older releases (and the HIDS of 1.0 and 1.0.1) receive no fixes. The project may
 - The information in this repository and on the project's website is **general information**, not professional security,
   legal or technical advice for your situation.
 
-This page may change; the version in this repository applies. Last updated: 4 November 2026.
+This page may change; the version in this repository applies. Last updated: 26 December 2026.
 
 ---
 
@@ -87,7 +87,8 @@ originale inglese.
   strumenti, app) è scritto interamente da assistenti di intelligenza artificiale, sotto la sua direzione e con i suoi test.
 - **Mai verificato da esperti indipendenti.** Nessun esperto di sicurezza indipendente ha controllato il codice: un audit
   professionale costa migliaia di euro, una spesa che un progetto senza ricavi non può sostenere. È stato rivisto solo con
-  strumenti di intelligenza artificiale (Lumo 2.0 Max di Proton e Argon di Google, ottobre 2026), che non trovano tutto: può
+  strumenti di intelligenza artificiale (Lumo 2.0 Max di Proton e Argon di Google, ottobre 2026; Claude Opus 5.5 Extra di
+  Anthropic, dicembre 2026), che non trovano tutto: può
   contenere errori e falle di sicurezza che nessuno ha ancora trovato.
 - **Nessuna garanzia.** Fornito così com'è, senza garanzie di alcun tipo. Non affidarti a VaeVictis dove sono in gioco la tua
   sicurezza, la tua libertà o il tuo denaro: non è progettato per usi ad alto rischio. Lo usi a tuo rischio.
@@ -110,12 +111,12 @@ originale inglese.
   economici o legali seri (per esempio giornalisti, attivisti o fonti esposte ad avversari capaci): non è progettato né
   verificato per questi casi; chiedi il parere di esperti.
 - **Responsabilità di chi lo usa.** Verifica il file scaricato (checksum e firma), fai un backup dei dati (l'installer cancella
-  il disco o le partizioni scelte; una passphrase dimenticata non si recupera), provalo prima dalla chiavetta o in una macchina
+  tutto il disco scelto; una passphrase dimenticata non si recupera), provalo prima dalla chiavetta o in una macchina
   virtuale, tieni il sistema aggiornato. Decidi tu se è adatto alle tue esigenze e lo usi a tuo rischio.
 - **Nessun obbligo di assistenza.** Progetto di una sola persona, senza obbligo di assistenza, aggiornamenti, correzioni o
-  funzioni nuove e senza tempi di risposta; le correzioni arrivano solo quando possibile. È mantenuta solo l'ultima versione. Il progetto può essere interrotto in qualsiasi momento.
+  funzioni nuove e senza tempi di risposta; le correzioni arrivano solo quando possibile. Le correzioni vanno nell'ultima versione; per i sistemi installati da versioni precedenti arrivano come pacchetti solo quando possibile, e per la 1.0 e la 1.0.1 (e il loro HIDS) non arrivano. Il progetto può essere interrotto in qualsiasi momento.
 - **Software di terzi e informazioni.** I pacchetti Debian e gli altri programmi hanno le proprie licenze e nessuna garanzia da
   parte di questo progetto. Le informazioni nel repository e sul sito sono **informazioni generali**, non consulenza
   professionale di sicurezza, legale o tecnica.
 
-Questa pagina può cambiare; vale la versione in questo repository. Ultimo aggiornamento: 4 novembre 2026.
+Questa pagina può cambiare; vale la versione in questo repository. Ultimo aggiornamento: 26 dicembre 2026.

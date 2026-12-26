@@ -1,19 +1,18 @@
 # VaeVictis OS
 
 A hardened **Debian 13 (trixie)** desktop for people who want to switch to Linux and protect their data better.
-Live USB, graphical desktop (GNOME), disk-encrypting installer. Free, open, and honest about what it does and does not do.
+Live USB, graphical desktop (GNOME), an installer with disk encryption (on by default). Free, open, and meant to be honest about what it does and does not do.
 
-**Status: 1.3.1, the current version.** Debian keeps the system updated; our own tools get fixes when needed, best effort (see below). Download page: <https://vaevictisos.org/>
+**Status: 1.4.1, the current version.** Debian keeps the system updated; our own tools get fixes when needed, best effort (see below). Download page: <https://vaevictisos.org/>
 
-**Installed 1.3?** The fixes of 1.3.1 come as one package and two commands: [docs/UPDATING.md](docs/UPDATING.md).
-**Installed 1.1 or 1.2?** What 1.3 brings comes as three packages in the
-[1.3 release](https://github.com/vaevictisos/vaevictis-os/releases/tag/v1.3): one command, in [docs/UPDATING.md](docs/UPDATING.md)
-(which also tells 1.1 systems how to remove the closed APT repository).
+**Installed 1.1 to 1.4?** The fixes of 1.4.1 come as two packages in the
+[1.4.1 release](https://github.com/vaevictisos/vaevictis-os/releases/tag/v1.4.1): how to check and install them, and what else each
+older version needs, is in [docs/UPDATING.md](docs/UPDATING.md).
 
 > **Before you download: what VaeVictis is, and what it is not**
 >
 > - **Debian underneath.** The kernel, the packages and the security updates come from Debian 13 and its security team.
-> - **A small layer of our own.** The installer, the VPN manager, the panic button, v-snap, vv-icone, Aurora and LinPaint+ are open source, written with AI assistants by a one-person hobby project, and reviewed with AI tools (Lumo 2.0 Max by Proton and Argon by Google). That is not an independent security audit.
+> - **A small layer of our own.** The installer, the VPN manager, the panic button, v-snap, vv-icone, Aurora and LinPaint+ are open source, written with AI assistants by a one-person hobby project, and reviewed with AI tools (Lumo 2.0 Max by Proton, Argon by Google and Claude Opus 5.5 Extra by Anthropic). That is not an independent security audit.
 > - **As is, no warranty.** Free under GPL-3.0, without warranty of any kind. Not designed for high-risk use, such as people targeted by well-funded attackers. Keep backups: you use it at your own risk.
 >
 > Every protection described here is designed to reduce a risk; none is guaranteed (GPL-3.0, sections 15 and 16). Read the
@@ -58,13 +57,14 @@ valid only in the live session. Nothing is saved to the USB stick. The installed
 
 - **A small, original installer** (`vaevictis_install.sh`, plain shell, no heavy framework): it copies the live system to the disk with
   rsync. You choose the disk and design the layout yourself: size of `/`, optional separate `/home`, and any **extra mount points**
-  (`/var`, `/srv`, a data partition...) each with the filesystem you want: **ext4, xfs or btrfs** (default ext4: light and fast).
+  (`/srv`, `/data`, `/var/log`...; `/var` itself has to stay on `/`) each with the filesystem you want: **ext4, xfs or btrfs**
+  (default ext4: light and fast).
   It shows the free space before every size question and checks each size against it (the root partition must hold the system).
-  It accepts only a whole disk, switches the live session to your keyboard layout and checks it with a short typing test, tells an
-  SSD to drop its old data (TRIM) before writing, and mounts `/boot` and EFI `nosuid,nodev,noexec`, `/home` and data partitions
-  `nosuid,nodev`.
-- **Disk encryption (cryptsetup, LUKS2)** on the root and `/home` partitions, random-key encrypted swap, one passphrase typed at boot
-  (8 characters or more, no upper limit). `/boot` stays unencrypted so GRUB can start: see the [threat model](THREAT-MODEL.md).
+  It takes a **whole disk and erases it** (it cannot install next to another system), switches the live session to your keyboard layout and checks it with a short typing test, tells an
+  SSD to drop its old data (TRIM) before writing, and mounts the EFI partition and `/boot` (a partition of its own only with encryption)
+  `nosuid,nodev,noexec`, `/home` and data partitions `nosuid,nodev`.
+- **Disk encryption (cryptsetup, LUKS2)**, on by default, you can decline it: the root, `/home` and extra partitions, swap with
+  a new random key at every start, one passphrase typed at boot (8 characters or more: letters without accents, digits, spaces). `/boot` stays unencrypted so GRUB can start: see the [threat model](THREAT-MODEL.md).
 - **Boot menu password (GRUB), always set by the installer:** VaeVictis starts normally without it; it is asked only to change the
   start options or open the GRUB console, which could otherwise skip your login. Username `grub`; change it with
   `sudo vv-grub-password`. It must differ from your other passwords (its hash is on the unencrypted `/boot`).
@@ -82,17 +82,21 @@ valid only in the live session. Nothing is saved to the USB stick. The installed
   links and FIFOs, no typing into other terminals (TIOCSTI), `io_uring` off. Hardened boot options (memory wiped on allocation and free, `slab_nomerge`, IPv6 off...) are on in the live
   session and offered by the installer (default: yes). A "compatibility" live boot entry switches the extra hardening off if your
   hardware has trouble.
-- **AppArmor**, CPU microcode, **automatic security updates** from Debian.
+- **AppArmor**, CPU microcode, **automatic security updates** from Debian (`unattended-upgrades`, on by default).
 - **The programs that open files from anywhere run in a sandbox** (`vv-sandbox`, bubblewrap, the isolation Flatpak uses): Aurora
-  and LinPaint+ have **no network at all**, see the system and your home folder read-only (except your data folders,
-  their own settings and the folder of the file you open), cannot see SSH or GPG keys, keyrings, password stores or browser profiles,
-  and reach D-Bus only through a filter. A malicious song or image that exploited a bug in FFmpeg, Qt, Pillow or Tk is meant to stay
-  shut in there (a bug in the kernel or in bubblewrap itself could still let it out).
+  and LinPaint+ have **no network of their own**, see the system read-only, and reach D-Bus only through a filter. The hidden files
+  and folders of your home (SSH and GPG keys, keyrings, password stores, browser profiles, settings and caches of other programs) are
+  covered; only fonts, icons, graphics caches and the names of the data folders are shown again. They **can read** the normal
+  files and folders of your home and **can change** those in your data folders (Documents, Pictures, Music...) and in the folder of
+  the file you open. A malicious song or image that exploited a bug in FFmpeg, Qt, Pillow or Tk is meant to stay shut in there (a bug
+  in the kernel or in bubblewrap itself could still let it out). The limits are in the [threat model](THREAT-MODEL.md).
 - **VPN manager** (`vv-vpn`): WireGuard front-end with a kill switch and IPv6-aware configs. Works with any plain WireGuard
   client `.conf` with one server, as providers give them (tested with ProtonVPN files); configs with commands (`PostUp`...)
   are refused, and so is a config that sends all traffic through the tunnel without a DNS server reached through it. Privileged steps ask for your
-  password; WireGuard itself runs in a systemd sandbox that can only configure the network. With the **kill switch** on, the firewall is set to
-  block the traffic of the PC and of its virtual machines outside the tunnel, also while it reconnects or if reconnecting fails.
+  password; WireGuard itself runs in a systemd sandbox that can only configure the network. The **kill switch** is off until you
+  tick it. With it on, and a config that sends all traffic through the tunnel, the firewall is set to block what the PC and the
+  virtual machines on libvirt's networks send outside the tunnel, also while it reconnects or if reconnecting fails. It does not
+  survive a restart: it is on again when you connect again.
 - **Tools:** KeePassXC (offline password manager), mat2 (metadata cleaner), Panic Mode (cut the network and power off), Lynis,
   uBlock Origin preinstalled in Firefox ESR, an optional NVIDIA proprietary driver installer (`vv-nvidia`, with a launcher on the desktop).
 - **Virtual machines, built in:** QEMU/KVM, libvirt, `virt-manager`, and `virt-install` are preinstalled, so you can
@@ -125,13 +129,20 @@ From 1.0 or 1.0.1: [docs/FROM-1.0.md](docs/FROM-1.0.md).
   with it (the GRUB password stops changes at the boot menu, not that). A firmware password and no booting from USB make it harder.
 - Panic Mode is **not a secure erase**: it cuts the network and powers off; RAM is not wiped.
 - The sandbox covers Aurora and LinPaint+ only: Firefox has its own; the PDF viewer, LibreOffice and other programs have none of ours.
-  Inside it, a malicious file can still change files in your data folders.
+  Inside it, a malicious file can still read the normal files of your home and change those in your data folders.
 - No persistence in the live session. The proprietary NVIDIA driver is not included (optional script).
 
 ## Network activity
 
-No telemetry, no analytics. The only automatic connections are the daily check for Debian security updates, time sync, and whatever
-the programs you start do. Firefox ESR has system policies (`/etc/firefox/policies/policies.json`): no telemetry, no studies,
+No telemetry, no analytics. By default, only Debian's updates (`apt` and GNOME Software) and the clock (time sync) connect by
+themselves; the programs you start connect to what they need.
+
+- **GNOME Software: star ratings and reviews are off** (since 1.4.1). With them on, it downloads the ratings from
+  `odrs.gnome.org` by itself, and asks for the reviews of an app with a code that stays the same for your user on that PC. You want
+  them back? `gsettings set org.gnome.software review-server 'https://odrs.gnome.org/1.0/reviews/api'`
+- **The VPN manager** asks `ifconfig.me` for your public IP only when you press its button.
+
+Firefox ESR has system policies (`/etc/firefox/policies/policies.json`): no telemetry, no studies,
 strict tracking protection (you can switch it back to Standard in its settings if a site breaks), no sponsored content. Verify with `sudo nft list ruleset` and `ss -tulpn`.
 
 ## Build it yourself
@@ -145,7 +156,7 @@ Everything that makes the ISO is in `build/`, in plain shell and Python, readabl
 | Path | What |
 |---|---|
 | `build/` | the `vv-*` tools, installer, programs, boot screens, desktop files: all that goes into the image (keep the files together: scripts find each other next to themselves) |
-| `packaging/` | the Debian packages (`vaevictis-aurora`, `vaevictis-tools`; for systems installed from 1.1 or 1.2 `vaevictis-hardening` and `vaevictis-desktop`; and the last `vaevictis-archive-keyring`, which removes the closed repository) |
+| `packaging/` | the Debian packages (`vaevictis-aurora`, `vaevictis-tools`; for installed systems `vaevictis-hardening` (from 1.1 to 1.4) and `vaevictis-desktop` (from 1.1 or 1.2); and the last `vaevictis-archive-keyring`, which removes the closed repository) |
 | `tests/` | tests that run on any Linux machine (VPN helper, kill switch, sandbox) |
 | `docs/` | build guide, updating, coming from 1.0, the closed APT repository |
 | `DISCLAIMER.md` | no warranty, limitation of liability, not for critical use (English and Italian) |
@@ -161,8 +172,8 @@ VaeVictis is a one-person project. The maintainer is not a professional programm
 
 Provided **as is, without warranty of any kind**, express or implied, as the GPL-3.0 states (sections 15 and 16): the author is not
 liable for damage, data loss or any security incident arising from its use. No protection described in this repository or on the
-project's websites is guaranteed: see [DISCLAIMER.md](DISCLAIMER.md). Try it in a virtual machine or from the USB stick first. **The installer erases the disk or
-partitions you select: back up your data first.**
+project's websites is guaranteed: see [DISCLAIMER.md](DISCLAIMER.md). Try it in a virtual machine or from the USB stick first. **The installer erases
+the whole disk you select: back up your data first.**
 
 The VaeVictis scripts and programs in this repository are released under the **GNU General Public License v3.0 or later** (see `LICENSE`).
 The system is made of Debian packages, each under its own licence (see `/usr/share/doc/*/copyright` inside the ISO).

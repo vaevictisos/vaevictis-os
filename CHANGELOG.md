@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.4.1 (2026-12-27)
+
+We checked what our pages say, sentence by sentence, against the code of 1.4 and on an installed system. Some sentences
+were wrong. Where the code was the problem, this release fixes the code; the others are corrected. Installed 1.1 to 1.4?
+The fixes come as two packages, `vaevictis-tools` 1.6.1 and `vaevictis-hardening` 1.4.1: [docs/UPDATING.md](docs/UPDATING.md).
+
+- **Sandbox of Aurora and LinPaint+:** we said that it hides the browser profile. Since version 147 Firefox keeps a new
+  profile in `~/.config/mozilla` instead of `~/.mozilla`, and that place was not on our list of names to hide: on a new 1.4 system
+  a program taken over inside the sandbox could have read the profile (saved logins, cookies). The caches and the data of some
+  other programs were readable too. The sandbox has no network of its own, and we know of no case where this was used. Now it does
+  not follow a list: the hidden files and folders of the home are covered whatever their name, and only fonts, icons,
+  graphics caches and the names of the data folders are shown again. What it still does not cover is in the
+  [threat model](THREAT-MODEL.md).
+- **GNOME Software without star ratings and reviews:** we said that only Debian's updates and the clock connect by themselves.
+  GNOME Software also downloaded the ratings from `odrs.gnome.org`, even when nobody opened it, and it asks for the reviews of an
+  app with a code that stays the same for that user on that PC. They are off by default now; the command to have them back is in
+  the [README](README.md#network-activity).
+- **Welcome window:** the Swap card said that memory is never written to the disk, also on installed systems, which have a swap
+  partition by default. It now says what is there, and whether it is encrypted. A protection that is not active is no longer
+  described as if it were. The title bar is readable, and the window fits a small screen (the known problem of 1.4).
+- **Live session, "compatibility" entry:** the option that tells systemd not to switch on swap partitions it finds by itself
+  (`systemd.gpt_auto=0`) was missing there. We have not seen it happen, but we say that nothing on your disks changes until you
+  install: now this entry has the option like the others.
+- **VPN manager:** the title of its window is no longer cut.
+- **Corrected in our pages, no change in the system:** the installer takes a whole disk, not single partitions, and does not
+  accept `/var` as a separate one; the kill switch is off until you switch it on, and off after a restart until you connect
+  again; the programs in the sandbox can read the normal files of your home and change those in your data folders; a system
+  snapshot does not contain `/home` (the folder backup of `v-snap` does that); `/boot` is a partition of its own only
+  with encryption.
+- **Image checks (`vv-verify-iso`):** they also check the sandbox, GNOME Software and the automatic updates.
+- **Debian:** the image has Debian's security updates up to 26 December 2026 (among them `sudo` and WebKitGTK).
+
 ## 1.4 (2026-12-20)
 
 Fixes from an AI-assisted review of all of VaeVictis's own code (Claude Opus 5.5 Extra by Anthropic; not an independent
