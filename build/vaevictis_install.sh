@@ -122,7 +122,7 @@ while true; do
     if [ "$(lsblk -dno RO "$DISK" 2>/dev/null | tr -d ' ')" != 0 ]; then echo "'$DISK' is read-only."; continue; fi
     break
 done
-if lsblk -nrpo LABEL "$DISK" 2>/dev/null | grep -qx 'VAEVICTIS'; then
+if grep -qx 'VAEVICTIS' < <(lsblk -nrpo LABEL "$DISK" 2>/dev/null); then
     die "$DISK holds the VaeVictis installation medium (label VAEVICTIS): choose another disk."
 fi
 
@@ -445,7 +445,7 @@ if [ "$ENC" -eq 1 ]; then
         IFS= read -rsp "Confirm passphrase: " LP2; echo
         if edge_space "$LP1"; then continue; fi
         [ "${#LP1}" -ge 8 ] || { echo "Use at least 8 characters."; continue; }
-        if printf '%s' "$LP1" | LC_ALL=C grep -q '[^A-Za-z0-9 ]'; then
+        if LC_ALL=C grep -q '[^A-Za-z0-9 ]' <<<"$LP1"; then
             echo "Letters (without accents), digits and spaces only, please."; continue
         fi
         [ "$LP1" = "$LP2" ] || { echo "Passphrases do not match."; continue; }

@@ -34,7 +34,7 @@ warn() { echo "vv-nvidia: WARNING: $*" >&2; }
 need_root() { [ "$(id -u)" -eq 0 ] || exec /usr/bin/sudo "$0" "$@"; }
 
 gpus()      { lspci -nn 2>/dev/null | grep -iE 'VGA|3D controller|Display controller' || true; }
-nvidia_gpu(){ gpus | grep -qi '\[10de:'; }
+nvidia_gpu(){ grep -qi '\[10de:' < <(gpus); }
 codename()  { ( . /etc/os-release; echo "${VERSION_CODENAME:-trixie}" ); }
 
 secure_boot_on() {
@@ -67,7 +67,7 @@ nonfree_enabled() {
     for f in "$APT_DIR/sources.list" "$APT_DIR"/sources.list.d/*.list "$APT_DIR"/sources.list.d/*.sources; do
         [ -f "$f" ] || continue
         [ "$f" = "$SRCFILE" ] && continue
-        grep -vE '^[[:space:]]*#' "$f" | grep -qE '(^|[[:space:]])non-free([[:space:]]|$)' && return 0
+        grep -qE '(^|[[:space:]])non-free([[:space:]]|$)' < <(grep -vE '^[[:space:]]*#' "$f") && return 0
     done
     return 1
 }
@@ -98,7 +98,7 @@ kernels_without_module() {
     for k in /boot/vmlinuz-*; do
         [ -e "$k" ] || continue
         v=${k##*/vmlinuz-}
-        find "/lib/modules/$v" -name 'nvidia*.ko*' 2>/dev/null | grep -q . || printf '%s ' "$v"
+        grep -q . < <(find "/lib/modules/$v" -name 'nvidia*.ko*' 2>/dev/null) || printf '%s ' "$v"
     done
 }
 
@@ -111,7 +111,7 @@ nvidia_pkgs_installed() {   # names of installed NVIDIA packages (not the firmwa
 rebuild_initramfs() {
     update-initramfs -u -k all
     # An encrypted root must still be unlockable by every initramfs, or the next start ends in a dead end.
-    if findmnt -no SOURCE / 2>/dev/null | grep -q '^/dev/mapper/'; then
+    if grep -q '^/dev/mapper/' < <(findmnt -no SOURCE / 2>/dev/null); then
         local img listing bad=0
         listing=$(mktemp)
         for img in /boot/initrd.img-*; do
@@ -178,7 +178,7 @@ cmd_install() {
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${PKGS[@]}"
 
     echo "== module (DKMS)"
-    if dkms status 2>/dev/null | grep -i nvidia | grep -qi installed; then
+    if grep -qi 'nvidia.*installed' < <(dkms status 2>/dev/null); then
         dkms status | grep -i nvidia | sed 's/^/  /'
     else
         die "the NVIDIA module was not built (see the messages above): the screen would stay black. DO NOT RESTART: run  sudo vv-nvidia undo"
