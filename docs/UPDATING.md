@@ -31,12 +31,18 @@ sudo apt install ./vaevictis-tools_1.6.1_all.deb ./vaevictis-hardening_1.4.1_all
 Close Aurora and LinPaint+ first, and log out and back in afterwards. Read what the packages print: each one says what it changed
 and what it left alone. A file is replaced only if it is exactly a version VaeVictis shipped.
 
-- **`vaevictis-tools` 1.6.1** brings the new sandbox of Aurora and LinPaint+ (it covers the hidden files and folders of your home
-  whatever their name; before, a list of names, on which the new place of the Firefox profile was missing), the VPN window, `v-snap`
-  and the Welcome window, with the button that looks for a new version and its monthly reminder. On a system installed from 1.3.1
-  or earlier it also brings the NVIDIA driver helper of 1.4 (the old one restarted itself as root keeping your environment). If you do not have `vaevictis-tools` 1.5.0 or later yet, it also
+**Do it also if everything seems to work.** On a system where one of the folders Desktop, Documents, Downloads, Music, Pictures,
+Videos, Public or Templates was deleted, the sandbox of 1.4 and earlier lets a malicious song or image write in the whole home. To
+see if yours is one of them: `grep 'HOME/"' ~/.config/user-dirs.dirs` prints a line for each deleted folder. And the VPN kill switch can
+disappear when Debian updates `nftables`. The [changelog](../CHANGELOG.md) has the details.
+
+- **`vaevictis-tools` 1.6.1** brings the new sandbox of Aurora and LinPaint+ (it never opens the whole home, and it covers the hidden files
+  and folders whatever their name; before, a list of names, on which the new place of the Firefox profile was missing), the fixes of the VPN
+  program, of the Panic button, of `v-snap` and of the NVIDIA driver helper, and the Welcome window, with the button that looks for a new
+  version and its monthly reminder. If you do not have `vaevictis-tools` 1.5.0 or later yet, it also
   brings the VPN fix of 1.3.1: switch the VPN off before you install it, and read point 1 of the next section.
-- **`vaevictis-hardening` 1.4.1** switches off the star ratings and reviews of GNOME Software. To check it, after the new login:
+- **`vaevictis-hardening` 1.4.1** keeps the VPN kill switch and the fail2ban bans in place when the firewall is restarted (you need both
+  packages for the fixes of the VPN), and switches off the star ratings and reviews of GNOME Software. To check it, after the new login:
   `gsettings get org.gnome.software review-server` shows `''`. To have them back:
   `gsettings set org.gnome.software review-server 'https://odrs.gnome.org/1.0/reviews/api'`. On a system installed from 1.3.1 or
   earlier it also stops the audio server (PipeWire) from loading modules when a program asks for it; on one installed from 1.1 or

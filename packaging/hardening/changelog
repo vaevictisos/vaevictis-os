@@ -7,6 +7,12 @@ vaevictis-hardening (1.4.1) unstable; urgency=medium
     asks for the reviews of an app with a code that stays the same for that
     user on that computer. Our pages said that only the updates and the
     clock connect by themselves: that was wrong.
+  * Firewall: an update of the package nftables restarts its service, and
+    Debian's stop command (nft flush ruleset) deleted every rule on the
+    system, also the VPN kill switch and the fail2ban bans, without a word.
+    A new drop-in (nftables.service.d/20-vaevictis-own-table.conf) makes it
+    remove only the table of /etc/nftables.conf. Also when that file was
+    changed locally, if its table is the only one in it.
   * Also for systems installed from 1.4, where the other settings of this
     package are already in place.
 

@@ -6,6 +6,38 @@ We checked what our pages say, sentence by sentence, against the code of 1.4 and
 were wrong. Where the code was the problem, this release fixes the code; the others are corrected. Installed 1.1 to 1.4?
 The fixes come as two packages, `vaevictis-tools` 1.6.1 and `vaevictis-hardening` 1.4.1: [docs/UPDATING.md](docs/UPDATING.md).
 
+**Then we attacked our own programs**, instead of only reading them: the ones that run as root, the sandbox, the installer, the
+two packages, with a real WireGuard, real disks and virtual machines, cutting the power and closing windows at the worst moment. These
+broke, some of them badly. All of this is in 1.4, most of it in earlier versions too, and is fixed here; the attacks are now tests anyone can run
+([tests/](tests/README.md)):
+
+- **Sandbox of Aurora and LinPaint+, the whole home could become writable:** when one of the data folders of the home (Templates, Public,
+  Videos...) is deleted, the desktop sets it to the home folder itself. The sandbox believed it: a malicious song or image could then
+  have written in the whole home, for example a program that starts at the next login. Found by running a hostile program inside the
+  sandbox in hundreds of random homes. The home itself, the folders above it and `~/bin` are now never made writable. Also fixed: a
+  hostile program still running in one sandbox could swap a folder with a link while another sandbox was starting, and win that race a
+  few times in a hundred.
+- **VPN kill switch, it could disappear without a word:** when Debian updates the package `nftables`, its service restarts, and Debian's
+  stop command deletes every firewall rule on the system: also the kill switch, while the window kept saying that it was on. If the
+  tunnel dropped after that, the traffic left outside it. Now a restart removes only the table of `/etc/nftables.conf` (the bans of
+  fail2ban stay too).
+- **VPN, closing the window while it connects:** the program stopped halfway and could leave the tunnel up with the DNS still outside it.
+  It now finishes by itself. The cage of WireGuard could still write in `/run`: closed. A config named `virbr...` is refused: the firewall
+  trusts the interfaces with that name, which are the ones of the virtual machines.
+- **Panic button:** with a disk that no longer answered, or with its window closed at the wrong moment, it did not switch the PC off. Now it
+  waits for each step only a few seconds.
+- **`v-snap`:** a power cut or a closed window in the middle of a restore could leave the system without a kernel, so that it did not start.
+  The order of the steps is different now, a kernel with its modules is there at every moment, and the restore goes on if the window
+  is closed. One file that could not be read threw away a whole folder backup: now the copy is kept, and says that it is not complete.
+- **NVIDIA driver helper:** with the repository of another program installed (a browser, for example) it could take the wrong address for
+  Debian's, stop, and leave apt broken. If the driver did not build, it did not say so clearly: now it says not to restart, and how to go back.
+- **Installer:** a size typed as `08` made it go on without a root partition, after erasing the disk; the spaces at the start or at the end
+  of a password were dropped without a word; a user name that the system already uses (`backup`, `games`) stopped it at the very end; a second
+  attempt in the same live session, after an interrupted one, could fail; the live session could suspend the PC during the copy. Fixed.
+
+What held: the boot menu password (tried on a real GRUB), the sudo rule of the Panic button, 247 hostile VPN configs out of 260 refused and
+none of the commands inside them run, the two packages (changed files, links, installs killed halfway, no space left).
+
 - **Sandbox of Aurora and LinPaint+:** we said that it hides the browser profile. Since version 147 Firefox keeps a new
   profile in `~/.config/mozilla` instead of `~/.mozilla`, and that place was not on our list of names to hide: on a new 1.4 system
   a program taken over inside the sandbox could have read the profile (saved logins, cookies). The caches and the data of some

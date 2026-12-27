@@ -1,6 +1,27 @@
 vaevictis-tools (1.6.1) unstable; urgency=medium
 
-  * App sandbox (Aurora, LinPaint+): the hidden files and folders of the home
+  * App sandbox (Aurora, LinPaint+): when a data folder of the home (Templates,
+    Public...) was deleted, xdg-user-dirs sets it to the home itself, and the
+    sandbox made the WHOLE home writable. In every version since 1.1. The
+    home, the folders above it and ~/bin are never made writable now. A
+    folder is opened first and then mounted (bwrap --bind-fd), so that it
+    cannot be swapped with a link in between.
+  * VPN helper: it finishes its work when the window is closed (it could leave
+    the tunnel up with the DNS outside it); /run is read-only for wg-quick
+    too; names that start with "virbr" are refused, the firewall trusts them;
+    if it was killed after the rules of the kill switch and before its flag,
+    the next command puts the flag back.
+  * Panic: a disk or a network command that does not answer, or the window
+    closed, no longer stop it before the PC is off.
+  * v-snap: during a restore a kernel with its modules is there at every
+    moment, also if the power goes; a closed window does not stop it; a
+    folder backup with unreadable files is kept and says that it is not
+    complete; /home no longer counts twice in the space check.
+  * vv-nvidia: only Debian's own address is taken as Debian's (not the
+    repository of another program); when it stops halfway it says not to
+    restart and how to go back; it checks that the module is there for the
+    newest kernel.
+  * App sandbox: the hidden files and folders of the home
     are now covered whatever their name; fonts, icons, graphics caches and
     the names of the data folders are shown again, read only. Before, a list
     of known names was hidden.

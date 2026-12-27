@@ -31,7 +31,9 @@ Description: VaeVictis settings for SSH, firewall, kernel, Firefox, audio, Softw
  .
  For systems installed from 1.1 to 1.4 (from version 1.4.1 of this package):
  GNOME Software without star ratings and reviews. With them on, it connects to
- odrs.gnome.org by itself. What a user sets for himself wins.
+ odrs.gnome.org by itself. What a user sets for himself wins. And restarting
+ the firewall, as an update of nftables does, no longer removes the VPN kill
+ switch and the fail2ban bans.
  .
  What is not installed (an SSH server, nftables, Firefox) is skipped, never
  installed. The replaced files are kept in /var/lib/vaevictis-hardening/backup.
