@@ -6,14 +6,16 @@
 # ROOT needs: systemd-sysv udev dbus polkitd linux-image live-boot live-config initramfs-tools zstd cryptsetup-initramfs
 #   grub2-common grub-pc-bin grub-efi-amd64-bin efibootmgr os-prober parted dosfstools xfsprogs btrfs-progs rsync
 #   console-setup keyboard-configuration xkb-data tzdata sudo ssl-cert python3 iproute2 iputils-ping nftables
-#   wireguard-tools openresolv
+#   wireguard-tools openresolv bubblewrap xdg-user-dirs perl
+# Without KVM, "COMPRESS=lz4" in ROOT/etc/initramfs-tools/conf.d/ makes the installs much faster.
 set -euo pipefail
 REPO=$(realpath -e "$(dirname "$0")/../.."); V=$(realpath -e "${1:?usage: live.sh ROOT OUT}"); OUT=$(realpath -m "${2:?OUT missing}")
 [ "$(id -u)" -eq 0 ] && [ "$V" != / ] || { echo "run as root, with a ROOT that is not /"; exit 2; }
 mkdir -p "$OUT" "$V/usr/local/bin" "$V/usr/local/sbin" "$V/usr/local/libexec" "$V/usr/share/vaevictis/grub-theme"
 install -m 755 "$REPO/build/vaevictis_install.sh" "$V/usr/local/bin/"
 install -m 755 "$REPO/build/vv-grub-password" "$REPO/build/vv-grub-theme" "$V/usr/local/sbin/"
-install -m 755 "$REPO/build/vv-vpn-helper" "$V/usr/local/libexec/"
+install -m 755 "$REPO/build/vv-vpn-helper" "$REPO/build/vv-sandbox" "$V/usr/local/libexec/"
+install -m 755 "$REPO/build/v-snap" "$V/usr/local/bin/"
 printf 'desktop-color: "#000000"\ntitle-text: ""\n+ boot_menu { left=10%%; top=20%%; width=80%%; height=60%% }\n' > "$V/usr/share/vaevictis/grub-theme/theme.txt"
 F=$(mktemp -d); mkdir "$F/etc"; echo 13 > "$F/etc/debian_version"; VV_CHROOT=$F VV_SKIP_CHROOT=1 "$REPO/build/vv-harden" >/dev/null
 install -m 644 "$F/etc/nftables.conf" "$V/etc/nftables.conf"; mkdir -p "$V/etc/systemd/system/nftables.service.d" "$V/etc/systemd/system/sysinit.target.wants" "$V/etc/systemd/system/multi-user.target.wants"

@@ -3,7 +3,7 @@
 The installer and the VPN inside real virtual machines (QEMU, with or without KVM), driven through the serial console.
 
     bash tests/vm/live.sh ROOT OUT                 builds the small live system (see there)
-    python3 tests/vm/vm.py OUT SCENARIO...         bios efi second again unplugged wrong vpn vpn6, or all
+    python3 tests/vm/vm.py OUT SCENARIO...         bios tools efi second again unplugged wrong vpn vpn6, or all
 
 Needs qemu-system-x86, ovmf, xorriso, python3-pexpect and about 20 GB in OUT. Every scenario prints what the installed
 system says about itself after a real start from its own disk, and ends with "ok" or "FAILED".
@@ -106,6 +106,16 @@ def bios():          # old BIOS, SATA disk, encryption, everything on /, no swap
     install_and_start("bios", d, answers("/dev/sda", False, True, "0", "0", harden="n"), False, LUKS, [r"^/ /dev/mapper/vv_root ext4", r"^/boot /dev/sda2"])
 
 
+def tools():         # after "bios": the tests of installed.sh on that system, then it must start again
+    d = [(f"{OUT}/bios.img", "sata")]; files = {"pw": PW}
+    for f in ("installed.sh", "vpn_real.py", "../sandbox_homes.py", "../sandbox_race.sh"):
+        with open(f"{HERE}/{f}", encoding="utf-8") as fh: files[os.path.basename(f)] = fh.read()
+    how, text = boot("tools", d, "HOMES=60 bash /run/cmd/installed.sh", files, live=False, luks=LUKS)
+    print("\n".join(l for l in text.split("\n") if re.match("  |==|@@", l))); verdict("tools", text, [r"^@@INSTALLED 0 failed"])
+    how, text = boot("tools-start", d, CHECK, files, live=False, luks=LUKS, limit=900)
+    verdict("tools: it starts again", text, [r"^@@CHECK", r"^failed: *$", r"^users: anna-2 *$"])
+
+
 def efi():           # UEFI, NVMe, encryption, /home, two more partitions, encrypted swap
     d = [disk("efi", "14G", "nvme")]
     a = answers("nvme0n1", True, True, "512", "4", [("/data", "1", "xfs"), ("/srv/data", "1", "btrfs")], host="pc-anna")
@@ -165,6 +175,6 @@ def vpn(options="ipv6.disable=1", name="vpn"):
 def vpn6(): vpn("", "vpn6")                                                     # with IPv6 switched on
 
 
-for s in (("bios", "efi", "second", "again", "unplugged", "wrong", "vpn", "vpn6") if sys.argv[2:] == ["all"] else sys.argv[2:]):
+for s in (("bios", "tools", "efi", "second", "again", "unplugged", "wrong", "vpn", "vpn6") if sys.argv[2:] == ["all"] else sys.argv[2:]):
     globals()[s]()
 sys.exit(1 if failed else 0)

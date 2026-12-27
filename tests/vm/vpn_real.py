@@ -78,7 +78,7 @@ def flag(): return os.path.exists("/run/vv-vpn/killswitch")
 def up(name="one"): return name in sh("wg show interfaces").stdout.split()
 
 
-def ping(): return sh("ping -c1 -W3 10.2.0.1").returncode == 0
+def ping(): return any(sh("ping -c1 -W2 10.2.0.1").returncode == 0 for _ in range(8))       # the first handshake can take a few seconds
 
 
 def state(): return f"up={up()} rules={rules()} flag={flag()} dns={dns()}"
@@ -94,7 +94,7 @@ def key():
 
 (priv, pub), (spriv, spub) = key(), key()
 open("/tmp/sk", "w").write(spriv); open("/etc/hosts", "a").write("10.9.0.1 server.test.example\n")
-sh("systemctl stop NetworkManager; ip route flush default; ip -6 route flush default; ip link del eth0")       # the machine's own network
+sh("systemctl stop NetworkManager; ip route flush default; ip -6 route flush default; ip link del eth0; for i in $(resolvconf -i); do resolvconf -d $i -f; done")   # the machine's own network
 sh(f"""modprobe wireguard; ip netns add lan; ip link add eth0 type veth peer name lan0; ip link set lan0 netns lan; ip addr add 10.9.0.2/24 dev eth0
 ip link set eth0 up; ip route add default via 10.9.0.1; ip netns exec lan sh -c "ip link set lo up; ip addr add 10.9.0.1/24 dev lan0; ip link set lan0 up; ip link add wgs type wireguard
 wg set wgs private-key /tmp/sk listen-port 51820 peer {pub} allowed-ips 10.2.0.2/32; ip addr add 10.2.0.1/24 dev wgs; ip link set wgs up"
@@ -151,3 +151,4 @@ r, w = os.pipe(); err = os.dup(2); os.dup2(w, 2); ns["sandboxed_wg_quick"]("up",
 ok("wg-quick's cage: it cannot write to the system nor read its secrets", not got.strip(), got)
 for p in others: p.kill()
 print(f"@@VPN {failed} failed", flush=True)
+open("/tmp/vpn-real.result", "w").write(f"{failed} failed\n")
