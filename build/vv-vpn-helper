@@ -665,6 +665,19 @@ def abort_up(name, conf, guard, msg):
     fail(msg + ("\nThe kill switch stays on: your traffic is still blocked." if guard else ""))
 
 
+def drop_leftovers():
+    """The nftables tables of wg-quick whose tunnel is gone without a "down" (its interface was deleted, this program was
+    killed). They drop what arrives for the tunnel's address on any other interface: the next tunnel with the same
+    address, as the configs of one provider often have, would connect and get no answer."""
+    r = subprocess.run([NFT, "list", "tables"], capture_output=True, text=True)
+    for line in (r.stdout or "").splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[1] in ("ip", "ip6") and parts[2].startswith("wg-quick-"):
+            iface = parts[2][len("wg-quick-"):]
+            if NAME_RE.fullmatch(iface) and not os.path.exists(os.path.join("/sys/class/net", iface)):
+                subprocess.run([NFT, "delete", "table", parts[1], parts[2]], capture_output=True)
+
+
 def cmd_up(name, want_ks):
     if name in wg_interfaces():
         fail(f"'{name}' is already connected.")
@@ -705,6 +718,7 @@ def cmd_up(name, want_ks):
     private_dir(RT_DIR)
     conf = os.path.join(RT_DIR, name + ".conf")
     write_private(conf, text)
+    drop_leftovers()
     subprocess.run([MODPROBE, "-q", "wireguard"], capture_output=True)    # here, not in the sandbox (no modules there)
     rc = sandboxed_wg_quick("up", conf)
     if rc != 0:
@@ -741,6 +755,7 @@ def cmd_down(name):
         private_dir(RT_DIR)
         write_private(conf, "[Interface]\n")
     rc = sandboxed_wg_quick("down", conf)
+    drop_leftovers()
     unset_dns(name)
     if ks_iface() in (None, name):                    # the user chose to disconnect: back to the normal network
         ks_off()                                      # (never the kill switch of another tunnel)

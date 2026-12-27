@@ -9,6 +9,7 @@ vaevictis-tools (1.6.1) unstable; urgency=medium
   * VPN helper: it finishes its work when the window is closed (it could leave
     the tunnel up with the DNS outside it); /run is read-only for wg-quick
     too; names that start with "virbr" are refused, the firewall trusts them;
+    the leftovers of a tunnel that vanished no longer block the next one;
     if it was killed after the rules of the kill switch and before its flag,
     the next command puts the flag back.
   * Panic: a disk or a network command that does not answer, or the window

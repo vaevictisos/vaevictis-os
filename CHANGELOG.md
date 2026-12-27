@@ -23,7 +23,8 @@ broke, some of them badly. All of this is in 1.4, most of it in earlier versions
   fail2ban stay too).
 - **VPN, closing the window while it connects:** the program stopped halfway and could leave the tunnel up with the DNS still outside it.
   It now finishes by itself. The cage of WireGuard could still write in `/run`: closed. A config named `virbr...` is refused: the firewall
-  trusts the interfaces with that name, which are the ones of the virtual machines.
+  trusts the interfaces with that name, which are the ones of the virtual machines. And after a tunnel that vanished without a disconnect,
+  another tunnel with the same address connected but got no answer until a restart.
 - **Panic button:** with a disk that no longer answered, or with its window closed at the wrong moment, it did not switch the PC off. Now it
   waits for each step only a few seconds.
 - **`v-snap`:** a power cut or a closed window in the middle of a restore could leave the system without a kernel, so that it did not start.

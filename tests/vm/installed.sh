@@ -35,11 +35,11 @@ as python3 $D/sandbox_homes.py /usr/local/libexec/vv-sandbox "${HOMES:-300}" | c
 if command -v gcc >/dev/null; then as bash $D/sandbox_race.sh /usr/local/libexec/vv-sandbox | sed 's/^/  /'; [ "${PIPESTATUS[0]}" -eq 0 ] || bad "the race was won"; fi
 
 echo "== v-snap: a snapshot, then the kernel and other files are deleted, then a restore"
-K=$(uname -r); list() { (cd / && sha256sum boot/vmlinuz-* boot/initrd.img-* etc/passwd etc/fstab etc/crypttab usr/bin/xdg-user-dir 2>/dev/null; find "/usr/lib/modules/$K" -type f | wc -l; ls /usr/share/vv-test-* 2>/dev/null | wc -l); }
-before=$(list); printf '\n1\n6\n' | v-snap > $D/snap.log 2>&1; grep -q '✓' $D/snap.log && ok "snapshot taken" || { bad "snapshot"; tail -5 $D/snap.log; }
-if grep -q '✓' $D/snap.log; then
-    rm -rf /boot/vmlinuz-* /boot/initrd.img-* "/usr/lib/modules/$K" /usr/bin/xdg-user-dir; echo broken > /etc/fstab; for i in $(seq 300); do echo "$i" > "/usr/share/vv-test-$i"; done
-    printf '\n5\n1\nRESTORE\n6\n' | v-snap > $D/restore.log 2>&1; [ "$(list)" = "$before" ] && ok "everything is back, byte by byte" || { bad "after the restore something is different"; diff <(echo "$before") <(list) | head -5; tail -c 600 $D/restore.log; }
+K=$(uname -r); list() { (cd / && sha256sum boot/vmlinuz-* boot/initrd.img-* etc/passwd etc/fstab etc/crypttab etc/issue usr/bin/xdg-user-dir 2>/dev/null; find "/usr/lib/modules/$K" -type f | wc -l; ls /usr/share/vv-test-* 2>/dev/null | wc -l); }
+before=$(list); printf '\n1\n6\n' | v-snap > /run/vv-snap.log 2>&1; grep -q '✓' /run/vv-snap.log && ok "snapshot taken" || { bad "snapshot"; tail -5 /run/vv-snap.log; }
+if grep -q '✓' /run/vv-snap.log; then
+    rm -rf /boot/vmlinuz-* /boot/initrd.img-* "/usr/lib/modules/$K" /usr/bin/xdg-user-dir; echo broken > /etc/issue; for i in $(seq 300); do echo "$i" > "/usr/share/vv-test-$i"; done
+    printf '\n5\n1\nRESTORE\n6\n' | v-snap > /run/vv-restore.log 2>&1; [ "$(list)" = "$before" ] && ok "everything is back, byte by byte" || { bad "after the restore something is different"; diff <(echo "$before") <(list) | head -5; tail -c 600 /run/vv-restore.log; }
 fi
 
 echo "== the VPN and its kill switch, with a real WireGuard (the network of this machine stops here)"
