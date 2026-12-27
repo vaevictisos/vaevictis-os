@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.1 (2026-12-28)
+## 1.4.1 (2026-12-27)
 
 We checked what our pages say, sentence by sentence, against the code of 1.4 and on an installed system. Some sentences
 were wrong. Where the code was the problem, this release fixes the code; the others are corrected. Installed 1.1 to 1.4?
