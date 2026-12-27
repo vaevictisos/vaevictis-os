@@ -25,6 +25,7 @@ for e in "${files[@]}"; do grep -q " ${e%%:*} " "$here/postinst" || { echo "post
 
 version=$(sed -n 's/^Version: //p' "$here/control")
 epoch=${SOURCE_DATE_EPOCH:-$(git -C "$root" log -1 --format=%ct 2>/dev/null || date +%s)}
+export SOURCE_DATE_EPOCH=$epoch   # also for dpkg-deb: the same source gives the same file, byte for byte
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 chmod 755 "$stage"
