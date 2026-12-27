@@ -18,7 +18,7 @@ put() { local e n d m c; for e in $files; do IFS=: read -r n d m <<<"$e"; mkdir 
         for c in "$n" "$n.py"; do git -C "$REPO" show "$1:build/$c" > "$F" 2>/dev/null && { install -m "$m" "$F" "$T/$d/$n"; break; }; done; done; }
 new() { local e n d m c=0 s; for e in $files; do IFS=: read -r n d m <<<"$e"; s=$REPO/build/$n; [ -f "$s" ] || s=$s.py
         cmp -s "$T/$d/$n" "$s" 2>/dev/null && [ "$(stat -c %a:%U:%G "$T/$d/$n")" = "$m:root:root" ] && c=$((c + 1)); done; echo $c; }
-torn() { local e n d m c x tag; for e in $files; do IFS=: read -r n d m <<<"$e"; x=0
+torn() { local e n d m c x; for e in $files; do IFS=: read -r n d m <<<"$e"; x=0
          for c in "$REPO/build/$n" "$REPO/build/$n.py"; do cmp -s "$T/$d/$n" "$c" && x=1; done
          for c in "$n" "$n.py"; do git -C "$REPO" show "v1.4:build/$c" 2>/dev/null | cmp -s - "$T/$d/$n" && x=1; done; [ $x = 1 ] || echo "$n"; done; }
 deb() { chroot "$T" dpkg --force-depends "$@" 2>&1; }

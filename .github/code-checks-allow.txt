@@ -2,13 +2,12 @@
 # bugs, or are small tidy-ups left for version 2.0. One "file:CODE" per line,
 # then the reason. A new finding of the same kind in the same file is NOT
 # reported, so keep this list short and remove lines when the code is fixed.
-# Checked on 2026-11-11 (shellcheck 0.10, bandit 1.7.10).
+# Checked on 2026-11-11 and 2026-12-27 (shellcheck 0.10, bandit 1.7.10).
 
 # shellcheck
 build/vv-branding:SC1087          # "$n[[:space:]]" is a sed pattern, not an array
 build/vv-chroot:SC2010            # ls | grep on kernel file names in /boot, tidy up in 2.0
 build/vv-chroot:SC2034            # unused variables hdr, CORE, OPT, tidy up in 2.0
-build/vv-iso:SC2054               # QEMU options are written with commas on purpose
 build/vv-liveuser:SC2034          # unused variable SRC_HOME, tidy up in 2.0
 build/vv-usb:SC2046               # adds ",notrunc" or nothing, never spaces
 tests/sandbox_probe_run.sh:SC2148 # test helper without #!, tidy up in 2.0
@@ -20,5 +19,13 @@ build/aurora:B108                 # /tmp only if there is no runtime folder; run
 build/vv-vpn-helper:B103          # /var/lib/vv-vpn holds only the list of node names, meant to be readable
 tests/apps_logic.py:B102          # test: runs functions taken from our own programs
 tests/apps_logic.py:B307          # test: evaluates constants from our own programs
+tests/installer_layout.py:B108    # test: "/tmp" is a mount point typed into the installer, not a file
+tests/sandbox_homes.py:B103       # test: the hostile program must be executable by the user of the test
+tests/sandbox_homes.py:B108       # test: the folder of the X11 sockets is always /tmp/.X11-unix
 tests/sandbox_probe.py:B108       # test: checks what the sandbox does with /tmp
+tests/vm/vm.py:B108               # test: "/tmp" is a mount point typed into the installer, not a file
+tests/vm/vpn_real.py:B102         # test: loads our own vv-vpn-helper, only in a throw-away virtual machine
+tests/vm/vpn_real.py:B103         # test: a folder left open as bait, only in a throw-away virtual machine
+tests/vm/vpn_real.py:B108         # test: fixed names in /tmp, only in a throw-away virtual machine
+tests/vm/vpn_real.py:B602         # test: fixed commands and keys made by wg, only in a throw-away virtual machine
 tests/vpn_dns_route_netns.py:B602 # test: fixed commands in a throw-away network namespace

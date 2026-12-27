@@ -7,7 +7,7 @@ of the network card. Meanwhile a program keeps sending what a PC sends: DNS, UDP
 It also runs in a virtual machine with VaeVictis installed, as root:   sudo python3 vpn_real.py
 ONLY in a throwaway virtual machine: it takes over the network and /etc/resolv.conf. Restart it afterwards.
 """
-import os, random, signal, socket, subprocess, sys, time
+import os, random, signal, subprocess, sys, time
 
 H = "/usr/local/libexec/vv-vpn-helper"; os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"; failed = 0
 SNIFF = r'''

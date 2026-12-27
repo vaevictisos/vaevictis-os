@@ -22,7 +22,7 @@ sed 's/^on_encrypted() .*/on_encrypted() { return 0; }/' "$VS" > "$R/usr/local/b
 mount -t proc p "$R/proc"; mount --rbind /dev "$R/dev"; mount --rbind /sys "$R/sys"; mount -t tmpfs t "$R/run"; mount -t tmpfs t "$R/tmp"
 snap() { printf "$1" | chroot "$R" /usr/local/bin/v-snap 2>&1; }
 damage() {      # a different kernel, 1500 more files, a broken passwd
-    rm -rf "$R"/boot/*"$K1" "$R/usr/lib/modules/$K1"; echo k > "$R/boot/vmlinuz-$K2"; mkdir -p "$R/usr/lib/modules/$K2"; echo m > "$R/usr/lib/modules/$K2/a.ko"
+    rm -rf "${R:?}"/boot/*"${K1:?}" "${R:?}/usr/lib/modules/$K1"; echo k > "$R/boot/vmlinuz-$K2"; mkdir -p "$R/usr/lib/modules/$K2"; echo m > "$R/usr/lib/modules/$K2/a.ko"
     for i in $(seq 1500); do echo "$i" > "$R/usr/share/x$i"; done; echo broken > "$R/etc/passwd"; chroot "$R" update-grub; }
 starts() {      # does the menu have an entry whose kernel exists, and does that kernel have its modules?
     local k; while read -r k; do [ -e "$R/boot/$k" ] && { [ -e "$R/usr/lib/modules/${k#vmlinuz-}/a.ko" ]; return; }; done < "$R/boot/grub/menu"; return 1; }

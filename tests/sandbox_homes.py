@@ -85,7 +85,7 @@ def snapshot(top):
         for f in fs + [x for x in ds if os.path.islink(os.path.join(d, x))]:
             p = os.path.join(d, f)
             s[p] = ("link " + os.readlink(p) if os.path.islink(p)
-                    else hashlib.md5(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "other")
+                    else hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "other")
     return s
 
 
