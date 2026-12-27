@@ -83,7 +83,7 @@ valid only in the live session. Nothing is saved to the USB stick. The installed
   session and offered by the installer (default: yes). A "compatibility" live boot entry switches the extra hardening off if your
   hardware has trouble.
 - **AppArmor**, CPU microcode, **automatic security updates** from Debian (`unattended-upgrades`, on by default).
-- **The programs that open files from anywhere run in a sandbox** (`vv-sandbox`, bubblewrap, the isolation Flatpak uses): Aurora
+- **The programs that open files from anywhere run in a sandbox** (`vv-sandbox`, made with bubblewrap): Aurora
   and LinPaint+ have **no network of their own**, see the system read-only, and reach D-Bus only through a filter. The hidden files
   and folders of your home (SSH and GPG keys, keyrings, password stores, browser profiles, settings and caches of other programs) are
   covered; only fonts, icons, graphics caches and the names of the data folders are shown again. They **can read** the normal

@@ -47,6 +47,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -73,6 +74,7 @@ SANDBOX = [
     "CapabilityBoundingSet=CAP_NET_ADMIN",
     "NoNewPrivileges=yes",
     "ProtectSystem=strict",
+    "ReadOnlyPaths=/run",                         # "strict" leaves /run writable (seen when tested, 1.4.1)
     "ProtectHome=yes",
     "PrivateTmp=yes",
     "PrivateDevices=yes",
@@ -114,6 +116,24 @@ SAFE_LINE = re.compile(r"\[(?:Interface|Peer)\]|(?:PrivateKey|PublicKey|Preshare
 SAFE_IP = re.compile(r"[0-9A-Fa-f.:]{2,45}")
 
 
+class Quiet:
+    """stdout and stderr that never raise. When the VPN window is closed while this program works, nobody reads what it
+    says any more, and up to 1.4 the error of the next message stopped it halfway: tunnel up, DNS still outside it."""
+    def __init__(self, stream):
+        self.stream = stream
+
+    def write(self, text):
+        try:
+            self.stream.write(text)
+            self.stream.flush()
+        except (OSError, ValueError):
+            pass
+        return len(text)
+
+    def flush(self):
+        pass
+
+
 class ConfError(Exception):
     pass
 
@@ -124,12 +144,15 @@ def fail(msg, code=1):
 
 
 def valid_name(name):
-    return bool(NAME_RE.fullmatch(name or ""))
+    # virbr...: the firewall trusts the interfaces with these names (virtual machines), a VPN server must not be one
+    return bool(NAME_RE.fullmatch(name or "")) and not name.lower().startswith("virbr") \
+        and name not in ("lo", "all", "default")
 
 
 def check_name(name):
     if not valid_name(name):
-        fail("Invalid node name (allowed: letters, digits and _ = + . - , max 15 chars, starting with a letter or digit).")
+        fail("Invalid node name (allowed: letters, digits and _ = + . - , max 15 chars, starting with a letter or digit; not "
+             "'virbr...', which is for virtual machines, nor lo, all, default).")
     return name
 
 
@@ -464,7 +487,12 @@ def sandboxed_wg_quick(action, conf_path):
     for prop in SANDBOX:
         cmd += ["-p", prop]
     cmd += ["--", WG_QUICK, action, conf_path]
-    return subprocess.run(cmd, stdin=subprocess.DEVNULL).returncode
+    # its messages are read here, never by the window directly: wg-quick stops halfway if it cannot write them
+    r = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                       errors="replace")
+    if r.stdout.strip():
+        print(r.stdout.strip(), file=sys.stderr)
+    return r.returncode
 
 
 def set_dns(name, dns, search, exclusive):
@@ -478,8 +506,11 @@ def set_dns(name, dns, search, exclusive):
         print("resolvconf is missing (package openresolv): the DNS servers of the VPN cannot be set.", file=sys.stderr)
         return False
     data = "".join(f"nameserver {d}\n" for d in dns) + (f"search {' '.join(search)}\n" if search else "")
-    return subprocess.run([rc, "-a", name, "-m", "0"] + (["-x"] if exclusive else []), input=data,
-                          text=True).returncode == 0
+    r = subprocess.run([rc, "-a", name, "-m", "0"] + (["-x"] if exclusive else []), input=data,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    if r.stdout.strip():
+        print(r.stdout.strip(), file=sys.stderr)
+    return r.returncode == 0
 
 
 def unset_dns(name):
@@ -566,6 +597,15 @@ def ks_off():
         os.remove(KS_FLAG)
     except FileNotFoundError:
         pass
+
+
+def ks_heal():
+    """The rules are there but the flag is not (this program was killed between the two): put the flag back, or the
+    window would say "no tunnel" while everything is blocked, with no button to release it."""
+    if not os.path.exists(KS_FLAG) and subprocess.run([NFT, "list", "table", "inet", "vv_killswitch"],
+                                                      capture_output=True).returncode == 0:
+        os.makedirs(RUN_DIR, mode=0o755, exist_ok=True)
+        write_private(KS_FLAG, "\n")                  # empty: which tunnel it was for is not known
 
 
 def ks_on(name):
@@ -744,10 +784,14 @@ def main():
     if os.geteuid() != 0:
         fail("This helper must run as root (use pkexec).", 2)
     os.umask(0o022)
+    sys.stdout, sys.stderr = Quiet(sys.stdout), Quiet(sys.stderr)
+    for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):      # a change of the network is always finished
+        signal.signal(s, signal.SIG_IGN)
     args = sys.argv[1:]
     if not args:
         fail(USAGE, 2)
     cmd = args[0]
+    ks_heal()
     if cmd == "list" and len(args) == 1:
         write_index()
         print("\n".join(nodes()))

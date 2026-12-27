@@ -25,6 +25,9 @@ KEYRING=/usr/share/keyrings/debian-archive-keyring.gpg
 PKGS=(linux-headers-amd64 nvidia-driver nvidia-smi nvidia-settings nvidia-suspend-common firmware-misc-nonfree)
 
 die()  { echo "vv-nvidia: $*" >&2; exit 1; }
+HALF=0                                         # 1 while the graphics driver is being changed
+halfway() { [ "$HALF" = 0 ] || printf '\n%s\n' "vv-nvidia: STOPPED HALFWAY. DO NOT RESTART now: run  sudo vv-nvidia undo  first (or install again)." >&2; }
+trap halfway EXIT
 warn() { echo "vv-nvidia: WARNING: $*" >&2; }
 # (1.4) plain sudo, not "sudo -E" (the user's environment, APT_CONFIG for one, must not reach root), and by its full
 # path: a "sudo" placed earlier in the user's PATH (~/.local/bin) cannot catch the password
@@ -43,11 +46,14 @@ secure_boot_on() {
     return 1
 }
 
-# The mirror already in use for the normal system (not our own file, not the security one).
+# The mirror already in use for the normal system. Only the address of a Debian archive (it ends in /debian): another
+# program's repository (a browser, Docker...) may come first in the folder, and it has no non-free part (up to 1.4 its
+# address was taken, "apt update" failed, and apt kept failing afterwards).
 mirror() {
-    local m=""
-    m=$(cat "$APT_DIR"/sources.list.d/*.sources 2>/dev/null | awk '/^URIs:/{print $2}' | grep -v -e security | head -1 || true)
-    [ -n "$m" ] || m=$(awk '/^deb[[:space:]]/{for(i=2;i<=NF;i++) if ($i ~ /^https?:/) {print $i; exit}}' "$APT_DIR/sources.list" 2>/dev/null | grep -v security | head -1 || true)
+    local m="" deb='^https?://[^[:space:]]+/debian/?$'
+    m=$(cat "$APT_DIR"/sources.list.d/*.sources 2>/dev/null | awk '/^URIs:/{for(i=2;i<=NF;i++) print $i}' | grep -E "$deb" | head -1 || true)
+    [ -n "$m" ] || m=$(cat "$APT_DIR/sources.list" "$APT_DIR"/sources.list.d/*.list 2>/dev/null \
+                       | awk '/^deb[[:space:]]/{for(i=2;i<=NF;i++) if ($i ~ /^https?:/) print $i}' | grep -E "$deb" | head -1 || true)
     [ -n "$m" ] || m=https://deb.debian.org/debian
     # (1.3.1) Debian's own mirrors also answer over https: use it, so nobody on the way sees which packages are installed
     case "$m" in http://deb.debian.org/*) m="https://${m#http://}" ;; esac
@@ -84,6 +90,16 @@ Components: non-free
 Signed-By: $KEYRING
 EOF
     chmod 0644 "$SRCFILE"
+}
+
+# Kernels in /boot without the NVIDIA module: started with them, the screen could stay black (nouveau steps aside).
+kernels_without_module() {
+    local k v
+    for k in /boot/vmlinuz-*; do
+        [ -e "$k" ] || continue
+        v=${k##*/vmlinuz-}
+        find "/lib/modules/$v" -name 'nvidia*.ko*' 2>/dev/null | grep -q . || printf '%s ' "$v"
+    done
 }
 
 nvidia_pkgs_installed() {   # names of installed NVIDIA packages (not the firmware package, which stays)
@@ -149,19 +165,30 @@ cmd_install() {
 
     if nonfree_enabled; then
         echo "== apt source: non-free is already enabled in your apt sources, nothing to add"
+        echo "== apt update"
+        apt-get update || die "apt update failed: nothing was installed."
     else
         write_sources
+        echo "== apt update"
+        apt-get update || { rm -f "$SRCFILE"; die "apt update failed: nothing was installed, and the new source was taken away again."; }
     fi
-    echo "== apt update"
-    apt-get update
     echo "== installing"
+    # from here on a stop means a system that is neither with nouveau nor with NVIDIA: say it, do not just end
+    HALF=1
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${PKGS[@]}"
 
     echo "== module (DKMS)"
     if dkms status 2>/dev/null | grep -i nvidia | grep -qi installed; then
         dkms status | grep -i nvidia | sed 's/^/  /'
     else
-        warn "DKMS did not report an installed NVIDIA module: check 'dkms status' and the headers of the installed kernels before restarting."
+        die "the NVIDIA module was not built (see the messages above): the screen would stay black. DO NOT RESTART: run  sudo vv-nvidia undo"
+    fi
+    local without; without=$(kernels_without_module)
+    if [ -n "$without" ]; then
+        local newest; newest=$(ls /boot/vmlinuz-* | sort -V | tail -n 1)
+        case " $without" in *" ${newest##*/vmlinuz-} "*)
+            die "the module is missing for the kernel that starts by default (${newest##*/vmlinuz-}): the screen would stay black. DO NOT RESTART: run  sudo vv-nvidia undo" ;; esac
+        warn "no NVIDIA module for the older kernel(s): ${without% }. Do not choose them in 'Advanced options'."
     fi
 
     # Make sure nouveau steps aside and the display driver uses modesetting (needed by GNOME on Wayland).
@@ -199,10 +226,11 @@ cmd_install() {
 
     echo "== initramfs"
     rebuild_initramfs
+    HALF=0
 
     echo
     echo "Done. RESTART now. Then check it with:  nvidia-smi   and   lspci -nnk | grep -A3 VGA"
-    echo "If the system does not start well: choose 'Advanced options' in the GRUB menu and an older kernel, or run  sudo vv-nvidia undo"
+    echo "If the screen stays black: press Ctrl+Alt+F3, log in and run  sudo vv-nvidia undo"
 }
 
 cmd_undo() {

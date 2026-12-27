@@ -50,6 +50,12 @@ trap cleanup EXIT
 grep -qw "boot=live" /proc/cmdline || [ "${VV_FORCE:-}" = 1 ] \
     || die "Run the installer from the VaeVictis live session (it copies the running system). Set VV_FORCE=1 only if you know what you are doing."
 
+# The copy takes minutes and nobody touches the keyboard: without this the desktop may suspend the computer halfway.
+if [ -z "${VV_NO_SLEEP:-}" ] && systemd-inhibit --what=sleep true 2>/dev/null; then
+    trap - EXIT ERR
+    exec env VV_NO_SLEEP=1 systemd-inhibit --what=sleep:idle --who="VaeVictis installer" --why="Installing the system" "$(realpath "$0")" "$@"
+fi
+
 for c in parted lsblk blkid rsync mkfs.ext4 mkfs.vfat mkswap wipefs partprobe udevadm blockdev chroot dpkg; do
     command -v "$c" >/dev/null 2>&1 || die "Missing required command: $c"
 done
@@ -70,7 +76,9 @@ read_uint() {   # read_uint VAR "prompt" default
     local __r
     while true; do
         read -rp "$2 [default: $3]: " __r; __r=${__r:-$3}
-        if [[ "$__r" =~ ^[0-9]+$ ]]; then printf -v "$1" '%s' "$__r"; return 0; fi
+        # 10#: "08" is eight. Without it the shell reads a number that starts with 0 as octal, stops at "08" and goes on
+        # without that partition. At most 9 digits: a longer one can overflow and become a small number.
+        if [[ "$__r" =~ ^[0-9]{1,9}$ ]]; then printf -v "$1" '%s' "$((10#$__r))"; return 0; fi
         echo "Please enter a whole number."
     done
 }
@@ -101,6 +109,7 @@ while true; do
     [ -n "$DISK" ] || continue
     [[ "$DISK" == /dev/* ]] || DISK="/dev/$DISK"
     if [ ! -b "$DISK" ]; then echo "Device '$DISK' does not exist."; continue; fi
+    DISK=$(realpath "$DISK")                             # /dev/disk/by-id/... is a link: its partitions have other names
     # A WHOLE disk only: a partition (sda2), a RAID or an encrypted volume would get a partition table written inside it.
     DTYPE=$(lsblk -dno TYPE "$DISK" 2>/dev/null | head -1 | tr -d ' ')
     if [ "$DTYPE" != disk ]; then
@@ -154,7 +163,8 @@ pick_timezone() {
         if [ "${#C[@]}" -gt 1 ]; then
             for i in "${!C[@]}"; do printf '  %2d) %s\n' "$((i+1))" "${C[$i]#*$'\t'}"; done
             read -rp "Number [1-${#C[@]}, Enter to search again]: " n || n=""
-            [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] && [ "$n" -le "${#C[@]}" ] || continue
+            [[ "$n" =~ ^[0-9]{1,3}$ ]] || continue
+            n=$((10#$n)); [ "$n" -ge 1 ] && [ "$n" -le "${#C[@]}" ] || continue
             cc="${C[$((n-1))]%%$'\t'*}"; name="${C[$((n-1))]#*$'\t'}"
         fi
         # the zone that covers most of the country first, so that Enter is usually right
@@ -170,7 +180,8 @@ pick_timezone() {
             done
             read -rp "Number [1-${#Z[@]}, Enter = 1, 0 = start again]: " n || n=""
             n=${n:-1}
-            [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] && [ "$n" -le "${#Z[@]}" ] || continue
+            [[ "$n" =~ ^[0-9]{1,3}$ ]] || continue
+            n=$((10#$n)); [ "$n" -ge 1 ] && [ "$n" -le "${#Z[@]}" ] || continue
             tz="${Z[$((n-1))]%%$'\t'*}"
         fi
         [ -f "$zi/$tz" ] || { echo "Time zone '$tz' is not installed on this system."; continue; }
@@ -317,10 +328,11 @@ valid_mount_point() {   # valid_mount_point PATH: empty output = good, otherwise
     [[ "$m" =~ ^/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] || { echo "use an absolute path made of letters, digits, '.', '_' and '-'"; return 0; }
     IFS=/ read -ra _parts <<<"${m#/}"
     for c in "${_parts[@]}"; do
-        case "$c" in .|..) echo "'.' and '..' are not allowed"; return 0 ;; esac
+        case "$c" in .*|-*) echo "names that start with '.' or '-' are not allowed"; return 0 ;; esac
     done
     case "$m" in
         /home) ;;                                                     # allowed (with the filesystem you choose)
+        /home/*) echo "the folder of a user must stay inside /home: use /home itself, or another name such as /data" ;;
         /boot|/boot/*|/proc|/proc/*|/sys|/sys/*|/dev|/dev/*|/run|/run/*|/etc|/etc/*|/root|/root/*|/lost+found|/cdrom|/cdrom/*|\
         /bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib32|/lib32/*|/lib64|/lib64/*|/libx32|/libx32/*|/usr|/usr/*|/var|/var/lib|/var/lib/dpkg*|/var/lib/apt*|/var/cache/apt*)
             echo "'$m' belongs to the system itself and must stay on /" ;;
@@ -370,14 +382,15 @@ if [ "$REST_TAKEN" -eq 0 ] && ! mnt_in_use /home; then
             read -rp "Home (/home) size in GiB, up to $FREE_GB [Enter = all remaining space, 'none' = no separate /home]: " HOME_GB
             if [ -z "$HOME_GB" ]; then add_part /home 0 ext4 home; REST_TAKEN=1; break
             elif [ "${HOME_GB,,}" = "none" ]; then break
-            elif [[ "$HOME_GB" =~ ^[0-9]+$ ]] && [ "$HOME_GB" -gt 0 ] && [ "$HOME_GB" -le "$FREE_GB" ]; then
-                add_part /home $((HOME_GB * 1024)) ext4 home; break
+            elif [[ "$HOME_GB" =~ ^[0-9]{1,9}$ ]] && [ "$((10#$HOME_GB))" -gt 0 ] && [ "$((10#$HOME_GB))" -le "$FREE_GB" ]; then
+                add_part /home $((10#$HOME_GB * 1024)) ext4 home; break
             else echo "Enter a number from 1 to $FREE_GB, nothing, or 'none'."; fi
         done
     fi
 fi
 
 # Size check (the questions above already keep every size within the disk: this is the last safety net)
+mnt_in_use / || die "internal error: the layout has no root partition. Nothing was changed."
 USED=$(used_mib)
 LIMIT=$((DISK_MIB - 1))
 if [ "$REST_TAKEN" -eq 1 ]; then
@@ -395,13 +408,23 @@ fi
 echo
 while true; do
     read -rp "New username: " NEWUSER
-    [[ "$NEWUSER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && break
-    echo "Invalid username (lowercase letters, digits, _ and - only)."
+    [[ "$NEWUSER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || { echo "Invalid username (lowercase letters, digits, _ and - only)."; continue; }
+    # A name the system already uses (backup, games, audio...) would stop the installation at the very end. The accounts
+    # of the live session (1000-59999) do not count: they are removed from the copy.
+    if getent passwd "$NEWUSER" | awk -F: '$3 < 1000 || $3 >= 60000 {f=1} END {exit !f}' \
+       || getent group "$NEWUSER" | awk -F: '$3 < 1000 || $3 >= 60000 {f=1} END {exit !f}'; then
+        echo "'$NEWUSER' is a name the system uses for itself: choose another one."; continue
+    fi
+    break
 done
+# IFS= : without it "read" silently drops the spaces at the start and at the end, and the password saved is not the one
+# typed. Such spaces are refused anyway: they cannot be seen, and at the next start nobody remembers them.
+edge_space() { case "$1" in [[:space:]]*|*[[:space:]]) echo "It starts or ends with a space, which is easy to forget: type it again without."; return 0 ;; esac; return 1; }
 while true; do
-    read -rsp "Password for $NEWUSER: " PASS1; echo
-    read -rsp "Confirm password: " PASS2; echo
+    IFS= read -rsp "Password for $NEWUSER: " PASS1; echo
+    IFS= read -rsp "Confirm password: " PASS2; echo
     [ -z "$PASS1" ] && { echo "Password cannot be empty."; continue; }
+    if edge_space "$PASS1"; then continue; fi
     [ "${#PASS1}" -ge 8 ] || { echo "Use at least 8 characters."; continue; }
     [ "$PASS1" = "$PASS2" ] && break || echo "Passwords do not match."
 done
@@ -414,8 +437,9 @@ if [ "$ENC" -eq 1 ]; then
     echo "Letters, digits and spaces only: symbols and accents are typed differently by this live session and by the boot prompt,"
     echo "and a passphrase that cannot be typed again at start would lock you out of your own disk."
     while true; do
-        read -rsp "Encryption passphrase (at least 8 characters): " LP1; echo
-        read -rsp "Confirm passphrase: " LP2; echo
+        IFS= read -rsp "Encryption passphrase (at least 8 characters): " LP1; echo
+        IFS= read -rsp "Confirm passphrase: " LP2; echo
+        if edge_space "$LP1"; then continue; fi
         [ "${#LP1}" -ge 8 ] || { echo "Use at least 8 characters."; continue; }
         if printf '%s' "$LP1" | LC_ALL=C grep -q '[^A-Za-z0-9 ]'; then
             echo "Letters (without accents), digits and spaces only, please."; continue
@@ -437,8 +461,9 @@ echo "The boot menu reads the keyboard as US English. With your keyboard ($KB_IN
 echo "You can change it later with: sudo vv-grub-password"
 GRUB_PASS=""
 while true; do
-    read -rsp "Boot menu password (at least 8 characters): " GP1; echo
-    read -rsp "Confirm boot menu password: " GP2; echo
+    IFS= read -rsp "Boot menu password (at least 8 characters): " GP1; echo
+    IFS= read -rsp "Confirm boot menu password: " GP2; echo
+    if edge_space "$GP1"; then continue; fi
     [ "${#GP1}" -ge 8 ] || { echo "Use at least 8 characters."; continue; }
     [ "${#GP1}" -le 1000 ] || { echo "The boot menu reads at most 1000 characters."; continue; }
     ok=1
@@ -477,15 +502,19 @@ read -rp "Type YES to proceed: " CONFIRM
 
 # ---------------------------------------------------------------- partitioning
 log "Releasing $DISK..."
-for p in $(lsblk -nrpo NAME "$DISK"); do
+# What an earlier install, stopped halfway in this same session, left mounted (its folders first, then the root)
+if grep -qs " $TARGET" /proc/mounts; then umount -R "$TARGET" 2>/dev/null || umount -R -l "$TARGET" 2>/dev/null || true; fi
+for p in $(lsblk -nrpo NAME "$DISK" | tac); do
     swapoff "$p" 2>/dev/null || true
-    umount "$p" 2>/dev/null || true
+    umount -A "$p" 2>/dev/null || true
 done
 # An earlier, interrupted install may have left encrypted volumes open on this disk: close them (children first).
 for m in $(lsblk -nrpo NAME,TYPE "$DISK" | awk '$2=="crypt"{print $1}' | tac || true); do
     cryptsetup close "$m" 2>/dev/null || true
 done
-wipefs -a "$DISK" >/dev/null
+udevadm settle || true
+wipefs -a "$DISK" >/dev/null \
+    || die "$DISK is still in use by this live session (a program has a file open on it?). Nothing was erased: restart the live session and try again."
 # Tell an SSD that all the old data is no longer needed (TRIM), so the files of the previous system are not left behind
 # readable in the free space. Best effort: most SSDs then return zeros, but this is not a certified secure erase.
 if [ "$(lsblk -dno DISC-MAX "$DISK" 2>/dev/null | tr -d ' ')" != "0B" ] && command -v blkdiscard >/dev/null 2>&1; then

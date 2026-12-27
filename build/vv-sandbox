@@ -1,6 +1,6 @@
 #!/bin/bash
 # vv-sandbox - start a VaeVictis program that opens files from anywhere (PDFs, music, images) in a bubblewrap sandbox,
-# the same isolation Flatpak uses. A malicious file that exploited a bug in MuPDF, FFmpeg, Qt or Tk would be shut in:
+# the tool Flatpak builds its sandboxes with (without Flatpak's filter on system calls). A malicious file that exploited a bug in MuPDF, FFmpeg, Qt or Tk would be shut in:
 #
 #   - no network at all (own network namespace with only "lo"): nothing can be sent anywhere;
 #   - the system is read-only, /tmp and /run are private and empty, other programs' sockets are not there;
@@ -55,8 +55,8 @@ args=(--die-with-parent --new-session
       --proc /proc
       --tmpfs /tmp --tmpfs /var/tmp
       --tmpfs /run --perms 0700 --dir "$rt"
-      --ro-bind "$HOME" "$HOME"
       --bind-try /media /media --bind-try /run/media /run/media --bind-try /mnt /mnt
+      --ro-bind "$HOME" "$HOME"
       --setenv XDG_RUNTIME_DIR "$rt" --setenv HOME "$HOME" --setenv NO_AT_BRIDGE 1 --setenv PATH /usr/sbin:/usr/bin:/sbin:/bin
       --unsetenv SSH_AUTH_SOCK --unsetenv GPG_AGENT_INFO --unsetenv SESSION_MANAGER --unsetenv DBUS_SESSION_BUS_ADDRESS)
 
@@ -69,7 +69,10 @@ for d in DESKTOP DOCUMENTS DOWNLOAD MUSIC PICTURES VIDEOS PUBLICSHARE TEMPLATES 
     case "$d" in [A-Z]*[A-Z]) p=$(xdg-user-dir "$d" 2>/dev/null) || p="" ;; *) p="$HOME/$d" ;; esac
     [ -n "$p" ] && [ "$p" != "$HOME" ] && [ -d "$p" ] || continue
     p=$(realpath -e -- "$p") || continue
-    case "$p/" in "$HOME"/.*) continue ;; esac                         # never a hidden folder
+    # Never the home itself or a folder above it: when a data folder is deleted, xdg-user-dirs sets it to the home
+    # ("$HOME/"), and up to 1.6.1 that made the WHOLE home writable. Never a hidden folder or ~/bin (on PATH at login).
+    [[ "$HOME/" == "${p%/}/"* ]] && continue
+    case "$p/" in "$HOME"/.*|"$HOME"/bin/*) continue ;; esac
     [ -n "${seen[$p]:-}" ] || { seen[$p]=1; rw "$p"; }
 done
 
@@ -82,6 +85,7 @@ case "$profile" in
 esac
 for d in "$HOME/.config" "$HOME/.cache" "$HOME/.local" "$own"; do [ -d "$d" ] || mkdir -m 0700 -- "$d" 2>/dev/null; done
 ownreal=$(realpath -e -- "$own" 2>/dev/null) && [ -d "$ownreal" ] || die "cannot open the settings folder $own"
+[[ "$HOME/" == "${ownreal%/}/"* ]] && die "the settings folder $own is a link to your home folder: $profile could change all of it."
 
 # Covered (1.6.1): everything hidden in the home, whatever its name. An empty folder (or file) takes its place, read only,
 # so that a program cannot believe it saved something there. "again" is what is shown again, "locks" makes the empty
@@ -93,10 +97,10 @@ cover() {
 }
 holds_data() {                                          # is $1 the home, a folder above it, or one that holds a data folder?
     local k
-    for k in "$HOME" "${!seen[@]}"; do case "$k/" in "${1%/}"/*) return 0 ;; esac; done
+    for k in "$HOME" "${!seen[@]}"; do [[ "$k/" == "${1%/}/"* ]] && return 0; done
     return 1
 }
-in_data() { local k; for k in "${!seen[@]}"; do case "$1" in "$k"/*) return 0 ;; esac; done; return 1; }
+in_data() { local k; for k in "${!seen[@]}"; do [[ "$1" == "$k/"* ]] && return 0; done; return 1; }
 cover_all_but() {                                       # cover_all_but FOLDER [NAMES shown again, read only]
     local r n t
     r=$(realpath -e -- "$1" 2>/dev/null) && [ -d "$r" ] || return 0       # behind a link: its real place
@@ -148,7 +152,13 @@ for f in "$@"; do
     dir=$(dirname "$f")
     case "$f" in
         */.*|"$HOME"/bin/*)           args+=(--ro-bind "$f" "$f") ;;
-        "$HOME"/*/*)                  rw "$dir" ;;
+        "$HOME"/*/*)
+            # Its folder, unless it is in a data folder (already writable). The folder is opened first, and what was
+            # opened is what gets mounted: a hostile program still running in another sandbox could otherwise swap the
+            # folder with a link (to ~/.config, for example) between the check and the mount.
+            if ! in_data "$f"; then
+                exec {fd}<"$dir" && [ "$(readlink "/proc/$BASHPID/fd/$fd")" = "$dir" ] && args+=(--bind-fd "$fd" "$dir")
+            fi ;;
         "$HOME"/*)                    rw "$f" ;;
         /media/*|/run/media/*|/mnt/*) ;;                                 # already writable
         /tmp/*|/var/tmp/*)            args+=(--ro-bind "$f" "$f") ;;

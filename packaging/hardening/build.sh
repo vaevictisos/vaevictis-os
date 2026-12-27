@@ -27,6 +27,7 @@ files=(sshd-10-vaevictis.conf:etc/ssh/sshd_config.d/10-vaevictis.conf
        nftables.conf:etc/nftables.conf
        10-vaevictis-firewall.conf:etc/systemd/system/ssh.service.d/10-vaevictis-firewall.conf
        10-vaevictis-ssh.conf:etc/systemd/system/nftables.service.d/10-vaevictis-ssh.conf
+       20-vaevictis-own-table.conf:etc/systemd/system/nftables.service.d/20-vaevictis-own-table.conf
        99-vaevictis-stealth.conf:etc/sysctl.d/99-vaevictis-stealth.conf
        policies.json:etc/firefox/policies/policies.json
        90-vaevictis-pipewire.conf:etc/pipewire/pipewire-pulse.conf.d/90-vaevictis.conf
@@ -36,6 +37,7 @@ for e in "${files[@]}"; do [ -s "$fake/${e#*:}" ] || { echo "not written by the 
 grep -qx 'PubkeyAcceptedAlgorithms ssh-ed25519,sk-ssh-ed25519@openssh.com' "$fake/etc/ssh/sshd_config.d/10-vaevictis.conf"
 grep -qx 'Subsystem sftp /bin/false' "$fake/etc/ssh/sshd_config.d/10-vaevictis.conf"
 grep -q 'set ssh_open' "$fake/etc/nftables.conf"
+grep -qx 'ExecStop=-/usr/sbin/nft delete table inet vv_filter' "$fake/etc/systemd/system/nftables.service.d/20-vaevictis-own-table.conf"
 grep -qx 'net.ipv4.conf.\*.rp_filter = 1' "$fake/etc/sysctl.d/99-vaevictis-stealth.conf"
 python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$fake/etc/firefox/policies/policies.json"
 grep -qx '    pulse.allow-module-loading = false' "$fake/etc/pipewire/pipewire-pulse.conf.d/90-vaevictis.conf"

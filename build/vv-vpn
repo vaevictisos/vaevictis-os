@@ -69,8 +69,9 @@ tooltip { background-color: #16161b; color: #e6e6ea; border: 1px solid #2a2a32; 
 """
 
 
-def valid_name(name):
-    return bool(NAME_RE.fullmatch(name or ""))
+def valid_name(name):                             # the same rule as in the helper
+    return bool(NAME_RE.fullmatch(name or "")) and not name.lower().startswith("virbr") \
+        and name not in ("lo", "all", "default")
 
 
 def scan_nodes():
@@ -334,8 +335,8 @@ class VPNManager(Gtk.Window):
                 err = r.stderr.decode(errors="replace")
             except FileNotFoundError:
                 rc, out, err = 127, "", "pkexec not found (install the 'pkexec' package)."
-            except subprocess.TimeoutExpired:
-                rc, out, err = 124, "", "Operation timed out."
+            except (subprocess.TimeoutExpired, PermissionError):     # PermissionError: it runs as root by now, it
+                rc, out, err = 124, "", "This took too long. The state shown above is the real one."   # cannot be stopped
             GLib.idle_add(self._helper_done, rc, out, err, after)
 
         threading.Thread(target=work, daemon=True).start()

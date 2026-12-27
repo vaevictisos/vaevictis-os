@@ -161,7 +161,10 @@ setup_storage || exit 1
 ts()        { date +%Y-%m-%d_%H-%M-%S; }
 hum()       { numfmt --to=iec --from-unit=1024 "$1"; }
 avail_kb()  { df --output=avail -k "$STORE" | tail -n 1 | tr -d ' '; }
-used_kb()   { df --output=used -k "$1" | tail -n 1 | tr -d ' '; }
+# what a first system snapshot copies, in KB: / and /boot without /home, the other disks and the snapshots themselves
+# (up to 1.4 it was all the used space of the disk: with a big /home on the same partition it refused for no reason)
+system_kb() { { du -skx --exclude=/home --exclude=.vaevictis-snapshots --exclude=/swapfile / ; mountpoint -q /boot && du -skx /boot; } 2>/dev/null \
+              | awk '{n += $1} END {print n + 0}'; }
 sys_snaps() { find "$STORE" -mindepth 1 -maxdepth 1 -type d -name 'sys-snap-*' ! -name '*.partial' | sort; }
 shown()     { printf '%s' "$SNAP_DIR${1#"$STORE"}"; }          # the path as the user knows it
 
@@ -174,13 +177,17 @@ clean_partials() {
     done
 }
 
-# $1 = rsync exit code, $2 = .partial path, $3 = final path
+# $1 = rsync exit code, $2 = .partial path, $3 = final path, $4 = "folder" for a folder backup. Returns 1 if nothing was saved.
 finish() {
     if [ "$1" -eq 0 ] || [ "$1" -eq 24 ]; then
         mv -- "$2" "$3" && echo -e "\n✓ Completed: $(shown "$3")"
+    elif [ "$1" -eq 23 ] && [ "${4:-}" = folder ]; then
+        # one unreadable file must not throw away the backup of all the others (up to 1.4 it did)
+        mv -- "$2" "$3" && echo -e "\n! Saved, but NOT complete: the files named in the messages above could not be copied.\n  $(shown "$3")"
     else
         echo -e "\n✗ rsync failed (exit $1). Snapshot NOT saved."
         rm -rf -- "$2"
+        return 1
     fi
 }
 
@@ -205,7 +212,8 @@ snap_system() {
         [ -d "$latest/boot" ] && blink=(--link-dest="$latest/boot")
         need=1048576
     else
-        need=$(( $(used_kb /) + $(used_kb /boot) ))
+        echo "Calculating the size of the system..."
+        need=$(system_kb)
         echo "First snapshot: full copy of / and /boot (up to $(hum "$need"), /home excluded)."
     fi
     if [ "$(avail_kb)" -lt "$need" ]; then
@@ -266,9 +274,9 @@ snap_folder() {
     dest="$STORE/dir-snap-$name-$(ts)"
     trap 'echo' INT
     rsync -aHAX --numeric-ids --no-inc-recursive --info=progress2 "${link[@]}" "${excl[@]}" "$src/" "$dest.partial/"
-    finish $? "$dest.partial" "$dest"
+    finish $? "$dest.partial" "$dest" folder && \
+        printf 'To restore it: sudo rsync -aHAX -- %q %q\n' "$(shown "$dest")/" "$src/"      # quoted: a name may hold spaces, or worse
     trap - INT
-    echo "To restore it: sudo rsync -aHAX $(shown "$dest")/ $src/"
 }
 
 list_snaps() {
@@ -341,20 +349,60 @@ restore_snap() {
     echo "Save your work first and reboot right after."
     read -rp "Type RESTORE to continue: " c
     [ "$c" = "RESTORE" ] || { echo "Cancelled."; return; }
-    rsync -aHAXx --numeric-ids --delete --no-inc-recursive --info=progress2 "${SYS_EXCLUDES[@]}" \
-        --exclude=/etc/fstab --exclude=/etc/crypttab --exclude=/etc/cryptsetup-keys.d/ "$src/" /
-    rc=$?
-    if [ "$have_boot" -eq 1 ]; then
-        echo "Restoring the kernels in /boot..."
-        rsync -aHAXx --numeric-ids --delete --exclude=/efi/ --exclude=/grub/ --exclude=/lost+found "$src/boot/" /boot/ || rc=$?
-    fi
-    echo "Updating the boot menu..."
-    update-grub || { rc=1; echo "update-grub failed: run 'sudo update-grub' before rebooting."; }
-    if [ "$rc" -eq 0 ] || [ "$rc" -eq 24 ]; then
+    # A restore stopped halfway leaves a system that may not start. So from here on Ctrl+C and closing this window stop
+    # nothing: the work goes on in the background, in a session of its own, and writes to a file; this window only shows it.
+    echo "Do not switch the computer off now. Ctrl+C and closing this window do not stop the restore."
+    local log pid
+    log=$(mktemp /run/v-snap-restore.XXXXXX) || { echo "Cannot write in /run: nothing was changed."; return; }
+    trap '' INT HUP TERM QUIT TSTP
+    restore_work "$src" "$have_boot" >"$log" 2>&1 </dev/null &
+    pid=$!
+    tail -n +1 -f --pid="$pid" "$log" 2>/dev/null
+    wait "$pid"; rc=$?
+    trap - INT HUP TERM QUIT TSTP
+    if [ "$rc" -eq 0 ]; then
+        rm -f "$log"
         echo -e "\n✓ Restore finished. Reboot now: sudo reboot"
     else
-        echo -e "\n✗ Restore finished with errors (rsync exit $rc). Read the messages above before rebooting."
+        echo -e "\n✗ The restore is NOT complete (error $rc). Do not reboot yet: read the messages above, free some space if the"
+        echo "disk is full, and run the restore again (option 5). The messages are also in $log"
     fi
+}
+
+# restore_work SNAPSHOT HAVE_BOOT: the order matters, so that even a power cut at any moment leaves a kernel in the boot
+# menu that has its own modules.
+#  1. the kernels and the modules of the snapshot are added (nothing is deleted yet) and the boot menu lists them
+#  2. the system; deletions only at the end, and not yet the modules of the other kernels
+#  3. the kernels that are not in the snapshot are deleted, and the boot menu is made again    4. then their modules
+# setsid: rsync catches the signals of the terminal by itself, so it must not have one.
+restore_work() {
+    local src="$1" have_boot="$2" rc
+    local rs=(setsid -w rsync -aHAXx --numeric-ids)
+    local boot=(--exclude=/efi/ --exclude=/grub/ --exclude=/lost+found)
+    local sys=(--no-inc-recursive --info=progress2 "${SYS_EXCLUDES[@]}"
+               --exclude=/etc/fstab --exclude=/etc/crypttab --exclude=/etc/cryptsetup-keys.d/)
+    if [ "$have_boot" -eq 1 ]; then
+        echo "Adding the kernels of the snapshot..."
+        "${rs[@]}" "$src/usr/lib/modules/" /usr/lib/modules/ || return $?
+        "${rs[@]}" "${boot[@]}" "$src/boot/" /boot/ || return $?
+        setsid -w update-grub >/dev/null 2>&1 || true
+        sys+=(--filter='P /usr/lib/modules/*')
+    fi
+    echo "Restoring the system..."
+    "${rs[@]}" --delete-after "${sys[@]}" "$src/" /; rc=$?
+    if [ "$rc" -eq 11 ]; then
+        echo "The disk is full: trying again, deleting first the files that are not in the snapshot..."
+        "${rs[@]}" --delete-before "${sys[@]}" "$src/" /; rc=$?
+    fi
+    [ "$rc" -eq 0 ] || [ "$rc" -eq 24 ] || return "$rc"
+    if [ "$have_boot" -eq 1 ]; then
+        echo "Restoring the kernels in /boot..."
+        "${rs[@]}" --delete "${boot[@]}" "$src/boot/" /boot/ || return $?
+    fi
+    echo "Updating the boot menu..."
+    setsid -w update-grub || { echo "update-grub failed: run 'sudo update-grub' before rebooting."; return 1; }
+    [ "$have_boot" -ne 1 ] || "${rs[@]}" --delete "$src/usr/lib/modules/" /usr/lib/modules/ || return $?
+    sync
 }
 
 while true; do

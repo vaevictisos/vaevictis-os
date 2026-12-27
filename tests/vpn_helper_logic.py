@@ -153,7 +153,7 @@ check(accepted > 1500 and refused > 10000, f"fuzz too narrow: {accepted} accepte
 refuses(proton.replace("Address = 10.2.0.2/32, 2a07:b944::2:2/128\n", ""), "Address")
 # set_dns: exclusive (-x) only when asked (a full tunnel); the DNS lines go to resolvconf on stdin
 seen = []
-class R: returncode = 0
+class R: returncode = 0; stdout = ""
 orig_run, orig_which = h.subprocess.run, h.shutil.which
 h.subprocess.run = lambda cmd, **k: seen.append((cmd, k.get("input"))) or R()
 h.shutil.which = lambda name, path=None: "/usr/sbin/resolvconf"

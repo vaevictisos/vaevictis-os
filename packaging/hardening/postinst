@@ -269,6 +269,28 @@ case "$st" in
     *) say "firewall: $N is not the VaeVictis one (changed locally?): left alone, with the SSH port rules" ;;
 esac
 
+# ---- firewall (1.4.1): an update of the nftables package restarts the service, and Debian's stop command deletes EVERY
+# rule on the system, also the VPN kill switch and the fail2ban bans. Only the firewall's own table goes now. This holds
+# also when /etc/nftables.conf was changed locally, as long as VaeVictis' table is the only one in it.
+OT=/etc/systemd/system/nftables.service.d/20-vaevictis-own-table.conf
+st=$(state "$OT" "$P/20-vaevictis-own-table.conf")
+command -v nft >/dev/null 2>&1 && [ -f "$N" ] || st=nonft
+case "$st" in
+    nonft) ;;
+    new) say "firewall: restarting it already leaves the VPN kill switch and the fail2ban bans in place" ;;
+    absent)
+        if [ "$(grep -cE '^[[:space:]]*table[[:space:]]' "$N")" = 1 ] && grep -qE '^table inet vv_filter ' "$N" \
+           && ! grep -qE '^[[:space:]]*(flush[[:space:]]+ruleset|include)' "$N"; then
+            place "$st" "$P/20-vaevictis-own-table.conf" "$OT"
+            systemctl daemon-reload 2>/dev/null || true
+            say "firewall: restarting it (an update of nftables does) no longer removes the VPN kill switch and the fail2ban bans"
+        else
+            say "firewall: $N has other tables, or empties all the rules: a restart of nftables (its updates do that)"
+            say "  still removes the VPN kill switch. After one, disconnect the VPN and connect it again."
+        fi ;;
+    *) say "firewall: $OT is not the VaeVictis one (changed locally?): left alone" ;;
+esac
+
 # ---- SSH: ed25519 keys only, no sftp, post-quantum key exchange first
 S=/etc/ssh/sshd_config.d/10-vaevictis.conf
 st=$(state "$S" "$P/sshd-10-vaevictis.conf" "$K_SSHD")
