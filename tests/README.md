@@ -21,9 +21,12 @@ Run on any Linux machine as root (they use network namespaces and never touch th
 | `nvidia_fake.sh` | (1.4.1) `vv-nvidia` when another repository is installed, without network, when dpkg fails halfway or the module does not build (stand-ins, no real driver) | as root: `bash tests/nvidia_fake.sh build/vv-nvidia ROOT` |
 | `packages_upgrade.sh` | (1.4.1) the package `vaevictis-tools` on the files of 1.1 to 1.4, on changed, missing or replaced tools, killed at random moments, without space | as root, after building the packages: `bash tests/packages_upgrade.sh ROOT` |
 | `installer_layout.py` | (1.4.1) the installer's questions about partitions with random disks and nonsense answers, written with the real parted | `python3 tests/installer_layout.py build/vaevictis_install.sh` |
+| `vm/live.sh` + `vm/vm.py` | (1.4.1) the installer in real virtual machines, driven through the serial console: old BIOS and UEFI, with and without encryption, more partitions, a second system on the same PC (the first one must stay as it is, bit by bit, and still start), an install killed and started again, a disk unplugged, a closed window, disks and answers that must be refused. Every installed system is started from its own disk and checked | as root: `bash tests/vm/live.sh ROOT OUT`, then `python3 tests/vm/vm.py OUT all` (needs QEMU, OVMF, xorriso, pexpect; hours without KVM) |
+| `vm/vpn_real.py` | (1.4.1) real WireGuard, the real wg-quick in its systemd sandbox, nftables and openresolv, with a recorder of every packet that leaves the network card: connection, tunnel that drops, reconnection, an update of nftables, a second network card, the window closed and the program killed at random moments, hostile configs | started by `vm.py` (`vpn`, and `vpn6` with IPv6 on), or by the next one |
+| `vm/installed.sh` | (1.4.1) in a throwaway virtual machine with the real VaeVictis installed: the system as installed, `sandbox_homes.py`, a `v-snap` snapshot and restore after deleting the kernel, `vpn_real.py` | see its first lines |
 
-wg-quick itself and its systemd sandbox, and the three programs on a real Wayland desktop with sound, need a real
-system: see the test list in the release kit.
+The three programs on a real Wayland desktop with sound, the Panic button to the end and the NVIDIA driver on a real card need a
+person in front of a real system.
 
 ## APT repository (done for 1.1, not scripted here; the repository was closed with 1.2)
 
