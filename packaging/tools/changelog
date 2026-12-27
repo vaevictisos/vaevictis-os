@@ -27,6 +27,12 @@ vaevictis-tools (1.6.1) unstable; urgency=medium
     With the kill switch on it said that nothing leaves the PC: the connection
     to the VPN server and DHCP do, so it now says that the traffic is blocked.
     The rules of the kill switch are the same.
+  * Welcome: a button, "Check for updates", asks github.com for the number of
+    the latest version, only when pressed; it downloads and installs nothing.
+    Once a month, at login, a small window reminds an administrator of it: it
+    counts the days here, without connecting, and it can be switched off (the
+    choice is in ~/.config/vaevictis/update-reminder).
+  * v-snap: the percentage of the copy is the real one.
   * Welcome, v-snap and Panic: a few sentences said more than what is true
     ("an installed system never logs in by itself"). Only words change.
 

@@ -17,6 +17,10 @@ The fixes come as two packages, `vaevictis-tools` 1.6.1 and `vaevictis-hardening
   GNOME Software also downloaded the ratings from `odrs.gnome.org`, even when nobody opened it, and it asks for the reviews of an
   app with a code that stays the same for that user on that PC. They are off by default now; the command to have them back is in
   the [README](README.md#network-activity).
+- **Is there a new version? Now you can ask:** Debian's updates do not bring new versions of VaeVictis, so an installed system did not
+  know about them. The Welcome window has a button, **Check for updates**: it asks github.com for the number of the latest version,
+  only when you press it, and it downloads and installs nothing. Once a month, at login, a small window reminds an administrator of
+  it. The reminder counts the days on your computer, without connecting to anything, and you can switch it off.
 - **Welcome window:** the Swap card said that memory is never written to the disk, also on installed systems, which have a swap
   partition by default. It now says what is there, and whether it is encrypted. A protection that is not active is no longer
   described as if it were. The title bar is readable, and the window fits a small screen (the known problem of 1.4).
@@ -31,10 +35,11 @@ The fixes come as two packages, `vaevictis-tools` 1.6.1 and `vaevictis-hardening
   again; the programs in the sandbox can read the normal files of your home and change those in your data folders; a system
   snapshot does not contain `/home` (the folder backup of `v-snap` does that); `/boot` is a partition of its own only
   with encryption.
-- **Image checks (`vv-verify-iso`):** they also check the sandbox, GNOME Software and the automatic updates.
+- **Image checks (`vv-verify-iso`):** they also check the sandbox, GNOME Software, the automatic updates and the version in the
+  Welcome window.
 - **Debian:** the image has Debian's security updates up to 26 December 2026 (among them `sudo` and WebKitGTK).
-- **Known problem:** while the installer or `v-snap` copies files, the percentage runs ahead and shows 99% long before the end. The
-  copy goes on: wait for the message that says it is finished. The fix is ready and goes into the next version.
+- **Installer and `v-snap`:** the percentage of the copy was wrong (99% long before the end). Now the list of the files is made first,
+  and the percentage counts all of them.
 
 ## 1.4 (2026-12-20)
 

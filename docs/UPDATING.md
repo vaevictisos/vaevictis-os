@@ -8,6 +8,12 @@ brings the rest up to date. You do **not** need a new ISO for this: the ISO is o
 VaeVictis has **no APT repository of its own** any more: it was closed with 1.2 ([why](APT-REPOSITORY.md)). A fix of
 VaeVictis's own tools, when one is needed, is published as a file in a release.
 
+**How do I know that there is a new version?** From 1.4.1 on, open **VaeVictis Welcome** (in the menu; if you
+installed from 1.3.1 or earlier, `vv-welcome --force` in a terminal) and press **Check for updates**: it asks github.com for the
+number of the latest version, only when you press it, and installs nothing. Once a month, at login, a small window
+reminds an administrator of it, without connecting to anything. Before 1.4.1: look at the
+[releases page](https://github.com/vaevictisos/vaevictis-os/releases).
+
 ## Installed from 1.1, 1.2, 1.3, 1.3.1 or 1.4: what 1.4.1 brings
 
 The [1.4.1 release](https://github.com/vaevictisos/vaevictis-os/releases/tag/v1.4.1) has two packages; they also contain what the
@@ -26,9 +32,9 @@ Close Aurora and LinPaint+ first, and log out and back in afterwards. Read what 
 and what it left alone. A file is replaced only if it is exactly a version VaeVictis shipped.
 
 - **`vaevictis-tools` 1.6.1** brings the new sandbox of Aurora and LinPaint+ (it covers the hidden files and folders of your home
-  whatever their name; before, a list of names, on which the new place of the Firefox profile was missing), the Welcome window
-  and the VPN window. On a system installed from 1.3.1 or earlier it also brings the NVIDIA driver helper of 1.4 (the old one
-  restarted itself as root keeping your environment) and `v-snap`. If you do not have `vaevictis-tools` 1.5.0 or later yet, it also
+  whatever their name; before, a list of names, on which the new place of the Firefox profile was missing), the VPN window, `v-snap`
+  and the Welcome window, with the button that looks for a new version and its monthly reminder. On a system installed from 1.3.1
+  or earlier it also brings the NVIDIA driver helper of 1.4 (the old one restarted itself as root keeping your environment). If you do not have `vaevictis-tools` 1.5.0 or later yet, it also
   brings the VPN fix of 1.3.1: switch the VPN off before you install it, and read point 1 of the next section.
 - **`vaevictis-hardening` 1.4.1** switches off the star ratings and reviews of GNOME Software. To check it, after the new login:
   `gsettings get org.gnome.software review-server` shows `''`. To have them back:

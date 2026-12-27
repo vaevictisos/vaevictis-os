@@ -584,7 +584,8 @@ RSYNC_EXCL=(
     "--exclude=/boot/efi/*" "--exclude=/cdrom/*" "--exclude=/lib/live/mount/*"
     "--exclude=/swapfile" "--exclude=/etc/fstab"
 )
-rsync -aHAX --info=progress2 "${RSYNC_EXCL[@]}" / "$TARGET"/ || [ $? -eq 24 ]
+# --no-inc-recursive: first the whole list, then the copy, so the percentage is the real one (it showed 99% at 2 GB of 5)
+rsync -aHAX --no-inc-recursive --info=progress2 "${RSYNC_EXCL[@]}" / "$TARGET"/ || [ $? -eq 24 ]
 mkdir -p "$TARGET"/{dev,proc,sys,run,tmp,mnt,media}
 chmod 1777 "$TARGET/tmp"
 

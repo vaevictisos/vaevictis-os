@@ -215,7 +215,7 @@ snap_system() {
     local dest
     dest="$STORE/sys-snap-$(ts)"
     trap 'echo' INT
-    rsync -aHAXx --numeric-ids --info=progress2 "${link[@]}" "${SYS_EXCLUDES[@]}" / "$dest.partial/"
+    rsync -aHAXx --numeric-ids --no-inc-recursive --info=progress2 "${link[@]}" "${SYS_EXCLUDES[@]}" / "$dest.partial/"
     rc=$?
     if [ "$rc" -eq 0 ] || [ "$rc" -eq 24 ]; then
         # the kernels and their initramfs, so a restore never leaves a kernel without its modules. GRUB's own files
@@ -265,7 +265,7 @@ snap_folder() {
     fi
     dest="$STORE/dir-snap-$name-$(ts)"
     trap 'echo' INT
-    rsync -aHAX --numeric-ids --info=progress2 "${link[@]}" "${excl[@]}" "$src/" "$dest.partial/"
+    rsync -aHAX --numeric-ids --no-inc-recursive --info=progress2 "${link[@]}" "${excl[@]}" "$src/" "$dest.partial/"
     finish $? "$dest.partial" "$dest"
     trap - INT
     echo "To restore it: sudo rsync -aHAX $(shown "$dest")/ $src/"
@@ -341,7 +341,7 @@ restore_snap() {
     echo "Save your work first and reboot right after."
     read -rp "Type RESTORE to continue: " c
     [ "$c" = "RESTORE" ] || { echo "Cancelled."; return; }
-    rsync -aHAXx --numeric-ids --delete --info=progress2 "${SYS_EXCLUDES[@]}" \
+    rsync -aHAXx --numeric-ids --delete --no-inc-recursive --info=progress2 "${SYS_EXCLUDES[@]}" \
         --exclude=/etc/fstab --exclude=/etc/crypttab --exclude=/etc/cryptsetup-keys.d/ "$src/" /
     rc=$?
     if [ "$have_boot" -eq 1 ]; then

@@ -2,20 +2,32 @@
 """
 VaeVictis welcome: what this system does for your security.
 Every value on the Security tab is read from the RUNNING system, nothing is hard-coded.
-It opens by itself ONCE per user (the first login after the installation) and never again; run with --force to open it again.
+It opens by itself ONCE per user (the first login after the installation); run with --force to open it again.
+Once a month, at login, a small window reminds an administrator to look for a new version. It counts the days on this computer:
+only the button "Check" (or "Check for updates") asks github.com something.
 """
+import datetime
+import grp
 import os
 import platform
 import re
 import subprocess
 import sys
+import threading
 
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib
 
+# The VaeVictis release this window comes with. vaevictis-tools brings the window to installed systems too, so it says whose
+# tools are here (os-release keeps the version of the ISO). vv-verify-iso checks that the two agree in a new image.
+RELEASE = "1.4.1"
+RELEASES = "https://github.com/vaevictisos/vaevictis-os/releases/"
+
 FLAG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
                     "vaevictis", "welcome-seen")
+REMIND = os.path.join(os.path.dirname(FLAG), "update-reminder")    # the day of the last look, or "never"
+REMIND_DAYS = 30
 SSHD_DROPIN = "/etc/ssh/sshd_config.d/10-vaevictis.conf"
 HARDEN_FLAGS = ["slab_nomerge", "init_on_alloc=1", "init_on_free=1", "page_alloc.shuffle=1",
                 "randomize_kstack_offset=on", "vsyscall=none", "debugfs=off", "tsx=off"]
@@ -34,6 +46,7 @@ window.vvw { background-color: #0b0b0f; color: #e4e4ea; font-family: "IBM Plex S
 .vvw label.sub   { color: #9a9aa8; font-size: 12px; font-family: "IBM Plex Mono", monospace; }
 .vvw .pill       { padding: 7px 14px; border-radius: 999px; background-color: #11231b; border: 1px solid #1f4a37; }
 .vvw .pill.warn  { background-color: #2a2110; border-color: #5a4417; }
+.vvw .news       { padding: 8px 24px; border-bottom: 1px solid #1f1f28; background-color: #101016; }
 .vvw .side       { padding: 18px 12px; border-right: 1px solid #1f1f28; }
 .vvw .main       { padding: 18px 22px; }
 .vvw label.h     { color: #c4b5fd; font-weight: bold; font-size: 12px; letter-spacing: 1px; }
@@ -71,7 +84,7 @@ def rd(path, default=None):
     try:
         with open(path) as fh:
             return fh.read().strip()
-    except OSError:
+    except (OSError, ValueError):             # not there, not readable, not text
         return default
 
 
@@ -255,6 +268,87 @@ def checks():
     return c
 
 
+# ---------------------------------------------------------------- is there a new version? (only when the button is pressed)
+def latest_release():
+    """The number of the latest published release, or None. GitHub answers /releases/latest with the address of that
+    release: only that address is read, nothing is downloaded, and anything that does not look like a version is refused."""
+    import http.client
+    import urllib.error
+    import urllib.request
+
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *_a, **_k):
+            return None                       # do not follow it: the address is the answer
+
+    req = urllib.request.Request(RELEASES + "latest", method="HEAD", headers={"User-Agent": "vv-welcome"})
+    try:
+        with urllib.request.build_opener(Stay).open(req, timeout=15):
+            return None                       # no redirect: not the answer we know
+    except urllib.error.HTTPError as e:
+        where = (e.headers.get("Location") or "") if e.code in (301, 302, 303, 307, 308) else ""
+    except (OSError, ValueError, http.client.HTTPException):    # no network, no DNS, a bad certificate, a time-out...
+        return None
+    m = re.fullmatch(re.escape(RELEASES) + r"tag/v([0-9]{1,3}(?:\.[0-9]{1,3}){1,3})", where)
+    return m.group(1) if m else None
+
+
+def version_answer(latest):
+    """(status, sentence, version to open or None) for what latest_release() found."""
+    here = f"The VaeVictis tools here are those of {RELEASE}"
+    if not latest:
+        return "warn", "No answer from GitHub. Check the connection and try again.", None
+    def num(v):
+        return [int(x) for x in v.split(".")]
+    if num(latest) > num(RELEASE):
+        return "warn", f"Version {latest} is out. {here}.", latest
+    if num(latest) == num(RELEASE):
+        return "ok", f"{here}, the latest version.", None
+    return "info", f"{here}. The latest published version is {latest}.", None
+
+
+# ---------------------------------------------------------------- the monthly reminder: only a date in the home, no network
+def save_reminder(text):
+    try:
+        os.makedirs(os.path.dirname(REMIND), exist_ok=True)
+        with open(REMIND, "w") as f:
+            f.write(text + "\n")
+        return True
+    except OSError:
+        return False
+
+
+def looked_now(today):
+    """A look for a new version starts the month again (unless the reminder was switched off)."""
+    if (rd(REMIND, "") or "").strip() != "never":
+        save_reminder(today.isoformat())
+
+
+def reminder_due(today):
+    """True when a month has passed. No date yet (an older version was installed) or a date in the future: start from today."""
+    text = (rd(REMIND, "") or "").strip()
+    if text == "never":
+        return False
+    try:
+        last = datetime.date.fromisoformat(text)
+    except ValueError:
+        last = None
+    if last is None or last > today:
+        save_reminder(today.isoformat())
+        return False
+    return (today - last).days >= REMIND_DAYS
+
+
+def administrator():
+    """Only who can install an update is asked about it."""
+    for g in os.getgroups():
+        try:
+            if grp.getgrgid(g).gr_name == "sudo":
+                return True
+        except KeyError:
+            pass
+    return False
+
+
 # ---------------------------------------------------------------- UI helpers
 def lab(text, cls, wrap=False, selectable=False, chars=70, ellipsize=False):
     w = Gtk.Label(label=text)
@@ -353,25 +447,66 @@ STEPS = (
      "it on an encrypted external disk.", None),
     ("Come back to the Status page", f"After a big change, open this window again ({AGAIN}) "
      "and press Refresh: every value is read again from the running system.", None),
+    ("Look for a new VaeVictis version", "Debian's updates do not bring new versions of the VaeVictis tools. Now and then press "
+     "Check for updates, at the top of this window: it asks github.com for the number of the latest version, only then.", None),
 )
 
 SECTIONS = (("status", "Status"), ("network", "Network"), ("apps", "Apps"), ("first", "First steps"))
 
 
+def look(window):
+    """The colours of our windows; the dark variant of the GTK theme for what the CSS does not cover (the title bar)."""
+    window.get_style_context().add_class("vvw")
+    Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
+    prov = Gtk.CssProvider()
+    prov.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(window.get_screen(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
+class Reminder(Gtk.Window):
+    """Once a month, at login. Closing it means "not now"."""
+    def __init__(self):
+        super().__init__(title="VaeVictis OS")
+        look(self)
+        self.set_icon_name("vv-welcome")
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_resizable(False)
+        self.check = False
+        b = box(spacing=12, cls="main")
+        b.pack_start(lab("Look for a new VaeVictis version?", "big"), False, False, 0)
+        b.pack_start(lab("This is the monthly reminder. Debian's updates come from Debian, and they do not bring new versions "
+                         "of VaeVictis.", "", wrap=True, chars=56), False, False, 0)
+        b.pack_start(lab("Check asks github.com for the number of the latest version. Nothing is asked before you press it.",
+                         "dim", wrap=True, chars=62), False, False, 0)
+        self.never = Gtk.CheckButton(label="Do not remind me again")
+        b.pack_start(self.never, False, False, 0)
+        row = box(False, 10)
+        go = Gtk.Button(label="Check")
+        go.get_style_context().add_class("primary")
+        go.connect("clicked", self._go)
+        no = Gtk.Button(label="Not now")
+        no.connect("clicked", lambda *_: self.destroy())
+        row.pack_end(go, False, False, 0)
+        row.pack_end(no, False, False, 0)
+        b.pack_start(row, False, False, 0)
+        self.add(b)
+        self.never.connect("toggled", lambda c: save_reminder("never" if c.get_active() else datetime.date.today().isoformat()))
+        self.connect("key-press-event", lambda _w, e: e.keyval == 0xFF1B and self.destroy())        # Esc
+        no.grab_focus()
+
+    def _go(self, *_):
+        self.check = True
+        self.destroy()
+
+
 class Welcome(Gtk.Window):
     def __init__(self):
         super().__init__(title="VaeVictis OS Hardened")
-        self.get_style_context().add_class("vvw")
+        look(self)
         self.set_icon_name("vv-welcome")
         self.set_default_size(1100, 720)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.maximize()                                          # full screen, as asked: the cards fill the width
-        # the dark variant of the GTK theme for what the CSS does not cover (the title bar)
-        Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
-        prov = Gtk.CssProvider()
-        prov.load_from_data(CSS)
-        Gtk.StyleContext.add_provider_for_screen(
-            self.get_screen(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         live = "boot=live" in (rd("/proc/cmdline", "") or "")
         root = box()
@@ -394,11 +529,22 @@ class Welcome(Gtk.Window):
         self.pill = box(False, 8, "pill")
         self.pill.set_valign(Gtk.Align.CENTER)
         self.pill_dot = lab("\u25cf", "ok")
-        self.pill_text = lab("", "")
+        self.pill_text = lab("", "", ellipsize=True)
         self.pill.pack_start(self.pill_dot, False, False, 0)
         self.pill.pack_start(self.pill_text, False, False, 0)
         head.pack_end(self.pill, False, False, 0)
+        self.ask = Gtk.Button(label="Check for updates")
+        self.ask.set_valign(Gtk.Align.CENTER)
+        self.ask.set_tooltip_text("Asks github.com for the number of the latest VaeVictis version, only when you press it")
+        self.ask.connect("clicked", self._ask_version)
+        head.pack_end(self.ask, False, False, 0)
         root.pack_start(head, False, False, 0)
+        # the answer of "Check for updates": empty and hidden until the button is pressed
+        self.news = box(False, 10, "news")
+        self.news.set_no_show_all(True)
+        root.pack_start(self.news, False, False, 0)
+        self.gone = False
+        self.connect("destroy", lambda *_: setattr(self, "gone", True))
 
         body = box(False)
         root.pack_start(body, True, True, 0)
@@ -433,8 +579,9 @@ class Welcome(Gtk.Window):
         self.stack.add_named(self._apps_page(), "apps")
         self.stack.add_named(self._first_page(), "first")
         row = box(False, 12)
-        row.pack_start(lab(f"This window opens by itself only once, at the first login. To open it again: {AGAIN}.",
-                           "small", wrap=True), True, True, 0)
+        row.pack_start(lab(f"This window opens by itself only once, at the first login. To open it again: {AGAIN}. "
+                           "Once a month a small window reminds you to look for a new version.",
+                           "small", wrap=True, chars=120), True, True, 0)
         ok = Gtk.Button(label="Got it")
         ok.get_style_context().add_class("primary")
         ok.connect("clicked", lambda *_: self.destroy())
@@ -453,6 +600,31 @@ class Welcome(Gtk.Window):
                 ctx.add_class("active")
             else:
                 ctx.remove_class("active")
+
+    # ---- Check for updates: one question to github.com, in a thread so that the window does not freeze
+    def _ask_version(self, *_):
+        looked_now(datetime.date.today())
+        self.ask.set_sensitive(False)
+        self._show_news("info", "Asking github.com...", None)
+        threading.Thread(target=lambda: GLib.idle_add(self._got_version, latest_release()), daemon=True).start()
+
+    def _got_version(self, latest):
+        if not self.gone:
+            self.ask.set_sensitive(True)
+            self._show_news(*version_answer(latest))
+        return False
+
+    def _show_news(self, status, text, version):
+        for ch in self.news.get_children():
+            self.news.remove(ch)
+        self.news.pack_start(lab("\u25cf", status), False, False, 0)
+        self.news.pack_start(lab(text, "", ellipsize=True), False, True, 0)
+        if version:                           # the address is built here from the checked number, not taken from the answer
+            link = Gtk.LinkButton.new_with_label(RELEASES + "tag/v" + version, "What changes, and how to update")
+            self.news.pack_start(link, False, False, 0)
+        for ch in self.news.get_children():
+            ch.show_all()
+        self.news.show()
 
     # ---- Status: every value read from the running system
     def _status_page(self):
@@ -549,7 +721,7 @@ class Welcome(Gtk.Window):
     # ---- First steps
     def _first_page(self):
         sw, b = page()
-        b.pack_start(lab("FIVE THINGS TO DO FIRST", "h"), False, False, 0)
+        b.pack_start(lab("SIX THINGS TO DO", "h"), False, False, 0)
         for i, (title, text, cmd) in enumerate(STEPS, 1):
             r = box(False, 14, "card")
             n = lab(str(i), "num")
@@ -568,18 +740,35 @@ class Welcome(Gtk.Window):
 if __name__ == "__main__":
     # It opens by itself ONCE per user, at the first login, and never again by itself (the launcher in the menu uses
     # --force). The mark is written before the window opens, so a crash cannot make it open at every login.
-    if "--force" not in sys.argv:
-        if os.path.exists(FLAG):
-            sys.exit(0)
-        try:
-            os.makedirs(os.path.dirname(FLAG), exist_ok=True)
-            open(FLAG, "w").close()
-        except OSError:
-            pass
+    # Then, once a month, only the small reminder (never in the live session, which has no "first login" behind it).
     GLib.set_prgname("vv-welcome")            # must match vv-welcome.desktop: gives the window its icon
     GLib.set_application_name("VaeVictis Welcome")
+    ask = False
+    if "--force" not in sys.argv:
+        now = datetime.date.today()
+        if os.path.exists(FLAG):
+            # the new date is written BEFORE the window opens: if it cannot be written, no window (not one at every login)
+            if not (administrator() and reminder_due(now) and save_reminder(now.isoformat())):
+                sys.exit(0)
+            Gtk.Window.set_default_icon_name("vv-welcome")
+            small = Reminder()
+            small.connect("destroy", Gtk.main_quit)
+            small.show_all()
+            Gtk.main()
+            ask = small.check
+            if not ask:
+                sys.exit(0)
+        else:
+            try:
+                os.makedirs(os.path.dirname(FLAG), exist_ok=True)
+                open(FLAG, "w").close()
+            except OSError:
+                pass
+            save_reminder(now.isoformat())
     Gtk.Window.set_default_icon_name("vv-welcome")
     win = Welcome()
     win.connect("destroy", Gtk.main_quit)
     win.show_all()
+    if ask:                                   # "Check" was pressed in the reminder
+        win._ask_version()
     Gtk.main()

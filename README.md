@@ -144,6 +144,9 @@ you start connect to what they need. We check this by recording the traffic of a
   them back? `gsettings set org.gnome.software review-server 'https://odrs.gnome.org/1.0/reviews/api'`
 - **Location is off.** GNOME's location service still looks up the name of its server (`api.beacondb.net`) in your DNS when the
   desktop starts. It connects to it only if you switch Location on in Settings and an app, or GNOME itself, asks where you are.
+- **The Welcome window** asks `github.com` for the number of the latest VaeVictis version only when you press **Check for updates**. The
+  monthly reminder only counts the days on your computer. To switch it off: tick "Do not remind me again", or
+  `echo never > ~/.config/vaevictis/update-reminder`.
 - **The VPN manager** asks `ifconfig.me` for your public IP only when you press its button.
 
 Firefox ESR has system policies (`/etc/firefox/policies/policies.json`): no telemetry, no studies,

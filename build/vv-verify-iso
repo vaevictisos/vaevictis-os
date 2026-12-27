@@ -169,6 +169,8 @@ done
 # 1.4: PipeWire loads no modules on a program's request (a sandboxed program could make it open connections)
 cat_of etc/pipewire/pipewire-pulse.conf.d/90-vaevictis.conf | grep -x '    pulse.allow-module-loading = false' >/dev/null \
     && ok "PipeWire: no module loading by programs" || bad "PipeWire still lets programs load modules (run vv-secure)"
+cat_of usr/local/bin/vv-welcome | grep -qx "RELEASE = \"$(printf '%s\n' "$grep_os" | sed -n 's/^VERSION_ID="\(.*\)"$/\1/p')\"" \
+    && ok "Welcome: 'Check for updates' knows this version" || bad "RELEASE in vv-welcome is not the version of os-release"
 # 1.4.1: the sandbox covers everything hidden in the home, not a list of known names; no ratings in GNOME Software
 cat_of usr/local/libexec/vv-sandbox | grep -F 'cover_all_but "$HOME/.local"' >/dev/null \
     && cat_of usr/local/libexec/vv-sandbox | grep -F 'for p in "$HOME"/.[!.]*' >/dev/null \

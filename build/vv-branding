@@ -124,6 +124,7 @@ Icon=vv-welcome
 Terminal=false
 StartupWMClass=vv-welcome
 Categories=Utility;
+Keywords=update;updates;version;security;
 EOF
 
 # (1.4) In the menu of applications, so it can be opened again by hand (it was hidden: NoDisplay=true).
