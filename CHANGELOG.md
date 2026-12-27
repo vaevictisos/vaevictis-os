@@ -36,6 +36,9 @@ broke, some of them badly. All of this is in 1.4, most of it in earlier versions
   of a password were dropped without a word; a user name that the system already uses (`backup`, `games`) stopped it at the very end; a second
   attempt in the same live session, after an interrupted one, could fail; the live session could suspend the PC during the copy. Fixed.
 
+The attacks were made by an AI assistant (Claude Opus 5.6 by Anthropic): they are not an independent security audit, and there may be holes we did
+not think of. Not tried: the NVIDIA driver on a real card.
+
 What held: the boot menu password (tried on a real GRUB), the sudo rule of the Panic button, 247 hostile VPN configs out of 260 refused and
 none of the commands inside them run, the two packages (changed files, links, installs killed halfway, no space left).
 

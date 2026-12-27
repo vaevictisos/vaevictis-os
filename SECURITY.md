@@ -27,8 +27,9 @@ Fixes go into the latest release, on a best-effort basis, with no guaranteed res
 
 The code has not been audited by an independent third party: a professional audit costs thousands of euros, which a hobby
 project with no income cannot afford. It was reviewed with AI tools: in October 2026 with Lumo 2.0 Max by Proton and Argon by
-Google (the problems confirmed were fixed in 1.2), in December 2026 with Claude Opus 5.5 Extra by Anthropic (fixed in 1.4); see
-the [changelog](CHANGELOG.md). That is not an independent security audit: AI reviews miss problems and report problems that do not exist. Reviews of the parts that run as root are especially
+Google (the problems confirmed were fixed in 1.2), in December 2026 with Claude Opus 5.5 Extra by Anthropic (fixed in 1.4). For 1.4.1
+the programs were also attacked for real, in virtual machines, by an AI assistant (Claude Opus 5.6 by Anthropic): that found holes the reviews
+had missed, and the attacks are now in [tests/](tests/README.md). See the [changelog](CHANGELOG.md). That is not an independent security audit: AI reviews miss problems and report problems that do not exist. Reviews of the parts that run as root are especially
 welcome: `build/vv-vpn-helper`, `build/vaevictis_install.sh`, `build/v-snap`, `build/vv-grub-password`, `build/vv-panic-action`,
 and the sandbox `build/vv-sandbox`. Report anything security-relevant privately, as described above.
 
