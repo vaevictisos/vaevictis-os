@@ -3,6 +3,9 @@
 Inside the virtual machine (vm.py starts it): real WireGuard, the real wg-quick in its systemd sandbox, real nftables and
 openresolv. A second network namespace plays the router: it is the VPN server and writes down EVERY packet that comes out
 of the network card. Meanwhile a program keeps sending what a PC sends: DNS, UDP, TCP, multicast, sockets tied to the card.
+
+It also runs in a virtual machine with VaeVictis installed, as root:   sudo python3 vpn_real.py
+ONLY in a throwaway virtual machine: it takes over the network and /etc/resolv.conf. Restart it afterwards.
 """
 import os, random, signal, socket, subprocess, sys, time
 
@@ -38,6 +41,10 @@ while True:
     except OSError: pass
     time.sleep(.02)
 '''
+
+
+if os.getuid() != 0 or subprocess.run(["systemd-detect-virt", "--vm", "--quiet"]).returncode != 0:
+    sys.exit("only as root, and only in a throwaway virtual machine")
 
 
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
@@ -87,6 +94,7 @@ def key():
 
 (priv, pub), (spriv, spub) = key(), key()
 open("/tmp/sk", "w").write(spriv); open("/etc/hosts", "a").write("10.9.0.1 server.test.example\n")
+sh("systemctl stop NetworkManager; ip route flush default; ip -6 route flush default; ip link del eth0")       # the machine's own network
 sh(f"""modprobe wireguard; ip netns add lan; ip link add eth0 type veth peer name lan0; ip link set lan0 netns lan; ip addr add 10.9.0.2/24 dev eth0
 ip link set eth0 up; ip route add default via 10.9.0.1; ip netns exec lan sh -c "ip link set lo up; ip addr add 10.9.0.1/24 dev lan0; ip link set lan0 up; ip link add wgs type wireguard
 wg set wgs private-key /tmp/sk listen-port 51820 peer {pub} allowed-ips 10.2.0.2/32; ip addr add 10.2.0.1/24 dev wgs; ip link set wgs up"
@@ -97,7 +105,7 @@ for n, c in (("sniff", SNIFF), ("talk", TALK)): open(f"/tmp/{n}.py", "w").write(
 others = [subprocess.Popen(["ip", "netns", "exec", "lan", "python3", "/tmp/sniff.py"]), subprocess.Popen(["setpriv", "--reuid=65534", "python3", "/tmp/talk.py"])]
 CONF = (f"[Interface]\nPrivateKey = {priv}\nAddress = 10.2.0.2/32, fd00::2/128\nDNS = 10.2.0.1\n\n[Peer]\nPublicKey = {spub}\n"
         "AllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = %s:51820\n")
-ok("import", run("import", "one", data=CONF % "10.9.0.1") == 0 and run("import", "name", data=CONF % "server.test.example") == 0)
+ok("import", run("import", "one", data=CONF % "10.9.0.1") == 0 and run("import", "byname", data=CONF % "server.test.example") == 0)
 t = time.time(); time.sleep(3); n = len(out(t)); ok(f"without the VPN the recorder sees the traffic ({n} kinds)", n >= 5)
 ok("connect with the kill switch", run("up", "one", "killswitch") == 0 and up() and ping() and dns() == ["10.2.0.1"], state()); quiet("connected")
 sh("ip link del one"); quiet("the tunnel drops")
@@ -105,12 +113,12 @@ t = time.time(); ok("connect again while blocked", run("up", "one", "killswitch"
 sh("systemctl try-restart nftables"); ok("the nftables package is updated (service restarted): the kill switch is still there", rules(), state())
 sh("systemctl reload nftables"); sh("ip link del one"); quiet("the tunnel drops after that")
 clean(); ok("disconnected: DNS and rules as before", dns() == ["10.9.0.1"] and not rules() and not flag(), state())
-ok("a server given by name", run("up", "name", "killswitch") == 0 and ping()); sh("ip link del name"); t = time.time()
-ok("connect again by name while blocked, without asking any DNS", run("up", "name", "killswitch") == 0 and ping() and not out(t), str(out(t)))
+ok("a server given by name", run("up", "byname", "killswitch") == 0 and ping()); sh("ip link del byname"); t = time.time()
+ok("connect again by name while blocked, without asking any DNS", run("up", "byname", "killswitch") == 0 and ping() and not out(t), str(out(t)))
 sh("ip link add eth1 type dummy; ip addr add 10.77.0.2/24 dev eth1; ip link set eth1 up; ip route add default via 10.77.0.1 dev eth1 metric 1")
 a = sh("cat /sys/class/net/eth1/statistics/tx_packets").stdout; time.sleep(3); ok("another network card is plugged in: nothing leaves from it", a == sh("cat /sys/class/net/eth1/statistics/tx_packets").stdout)
 sh("echo nameserver 10.77.0.1 | resolvconf -a eth1"); ok("and its DNS server does not replace the one of the VPN", dns() == ["10.2.0.1"], state()); sh("resolvconf -d eth1 -f")
-sh("ip link del eth1"); run("down", "name"); random.seed(1); bad = []
+sh("ip link del eth1"); run("down", "byname"); random.seed(1); bad = []
 for i in range(16):
     clean(); p = subprocess.Popen([H, "up", "one"] + (["killswitch"] if i % 2 else []), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     time.sleep(random.uniform(.05, 3)); p.stdout.close(); p.stderr.close()

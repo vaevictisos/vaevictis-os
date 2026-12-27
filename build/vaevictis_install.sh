@@ -506,6 +506,7 @@ read -rp "Type YES to proceed: " CONFIRM
 
 # ---------------------------------------------------------------- partitioning
 log "Releasing $DISK..."
+OLD_PARTS=$(lsblk -nro PARTUUID "$DISK" 2>/dev/null | grep . || true)     # the partitions about to go (firmware entries, below)
 # What an earlier install, stopped halfway in this same session, left mounted (its folders first, then the root)
 if grep -qs " $TARGET" /proc/mounts; then umount -R "$TARGET" 2>/dev/null || umount -R -l "$TARGET" 2>/dev/null || true; fi
 for p in $(lsblk -nrpo NAME "$DISK" | tac); do
@@ -893,19 +894,36 @@ if [ "$EFI_MODE" -eq 1 ] && command -v efibootmgr >/dev/null 2>&1; then
     fi
 fi
 if [ "$EFI_MODE" -eq 1 ]; then
-    # grub-install DELETES any firmware boot entry with the same name before creating its own. If this computer already
-    # has an entry called VaeVictis (an earlier install, maybe on another disk), do not destroy it unless asked to.
-    BL_ID=VaeVictis
-    if command -v efibootmgr >/dev/null 2>&1 && efibootmgr 2>/dev/null \
-            | awk -F'\t' '{l=$1; sub(/^Boot[0-9A-Fa-f]+\*? +/, "", l); sub(/ +$/, "", l); if (l=="VaeVictis") f=1} END{exit !f}'; then
-        echo
-        echo "This computer already has a UEFI boot entry named 'VaeVictis' (an earlier install?)."
-        echo "Using the same name would REPLACE it, and that system could stop starting from the firmware menu."
-        read -rp "Replace it? [y/N]: " REPL || REPL=""
-        case "${REPL,,}" in y|yes) ;; *) BL_ID="VaeVictis-$(date +%m%d%H%M)"; echo "Using the name $BL_ID instead." ;; esac
+    # grub-install DELETES the firmware boot entries that have the same name before creating its own. If this computer
+    # already has an entry for VaeVictis (an earlier install, maybe on another disk), do not touch it unless asked to:
+    # then the new entry is made here, with a name of its own, and grub-install leaves the firmware list alone.
+    BL_ID=VaeVictis; NVRAM=(); REPL=""
+    # The entry of a VaeVictis that was on this same disk points to a partition that is gone: it is removed.
+    if [ -n "$OLD_PARTS" ]; then
+        DEAD=$(grep -E '^Boot[0-9A-Fa-f]{4}' <<<"$EFI_BEFORE" | grep -i vaevictis | grep -iF "$OLD_PARTS" || true)
+        while read -r e; do
+            [ -n "$e" ] || continue
+            efibootmgr -q -b "${e:4:4}" -B && echo "Firmware boot entry of the VaeVictis that was on this disk: removed (${e:0:8})."
+        done <<<"$DEAD"
+        EFI_BEFORE=$(efibootmgr -v 2>/dev/null || true)
     fi
-    if ! chroot "$TARGET" grub-install --target=x86_64-efi --efi-directory=/boot/efi \
-            --bootloader-id="$BL_ID" --recheck; then
+    OURS=$(grep -E '^Boot[0-9A-Fa-f]{4}' <<<"$EFI_BEFORE" | grep -i vaevictis || true)
+    if [ -n "$OURS" ]; then
+        echo
+        echo "This computer already has a UEFI boot entry for VaeVictis (an earlier install, maybe on another disk?):"
+        cut -c1-160 <<<"$OURS" | sed 's/^/   /'
+        echo "If you replace it, that system could stop starting from the firmware menu."
+        read -rp "Replace it? [y/N]: " REPL || REPL=""
+        case "${REPL,,}" in y|yes) ;; *) BL_ID="VaeVictis-$(date +%m%d%H%M)"; NVRAM=(--no-nvram); echo "Using the name $BL_ID instead." ;; esac
+    fi
+    if chroot "$TARGET" grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+            --bootloader-id="$BL_ID" --recheck "${NVRAM[@]}"; then
+        if [ "${#NVRAM[@]}" -gt 0 ]; then
+            LOADER=grubx64.efi; [ -f "$TARGET/boot/efi/EFI/$BL_ID/shimx64.efi" ] && LOADER=shimx64.efi
+            efibootmgr -q -c -d "$DISK" -p 1 -L "$BL_ID" -l "\\EFI\\$BL_ID\\$LOADER" \
+                || warn "the new firmware boot entry could not be written: choose the disk itself in the boot menu of the firmware."
+        fi
+    else
         warn "NVRAM entry could not be written; falling back to removable-media path."
     fi
     # Fallback copy in EFI/BOOT/BOOTX64.EFI (useful on firmware and VMs that lose NVRAM entries)
@@ -916,11 +934,14 @@ if [ "$EFI_MODE" -eq 1 ]; then
     # Did the firmware boot list lose an entry that belonged to another system? Say so, and say how to bring it back.
     if [ -n "$EFI_BEFORE" ]; then
         EFI_AFTER=$(efibootmgr -v 2>/dev/null || true)
-        EFI_LOST=$(comm -23 <(grep -oE '^Boot[0-9A-Fa-f]{4}' <<<"$EFI_BEFORE" | sort -u) \
-                            <(grep -oE '^Boot[0-9A-Fa-f]{4}' <<<"$EFI_AFTER" | sort -u))
+        efi_lines() { grep -E '^Boot[0-9A-Fa-f]{4}' <<<"$1" | sed -E 's/^(Boot[0-9A-Fa-f]{4})\*?[[:space:]]*/\1 /' | sort -u; }
+        # whole lines, not only the numbers: a number set free is given to the next entry
+        EFI_LOST=$(comm -23 <(efi_lines "$EFI_BEFORE") <(efi_lines "$EFI_AFTER") || true)
+        case "${REPL,,}" in y|yes) EFI_LOST=$(grep -vi vaevictis <<<"$EFI_LOST" || true)
+                                   echo "The earlier VaeVictis entry was replaced, as you asked." ;; esac
         if [ -n "$EFI_LOST" ]; then
             warn "These firmware boot entries existed before the install and are gone now (they belonged to another system):"
-            for b in $EFI_LOST; do grep -E "^$b" <<<"$EFI_BEFORE" | cut -c1-200 >&2; done
+            cut -c1-200 <<<"$EFI_LOST" >&2
             echo "The list as it was before is saved in /tmp/vaevictis-efi-before-install.txt and, on the new system, in /var/log/vaevictis-efi-before-install.txt." >&2
         else
             echo "Firmware boot list check: no entry of another system was removed."

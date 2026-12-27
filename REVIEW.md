@@ -11,17 +11,18 @@ from the shortest to the longest:
 
 | File | Size | What it does | How it gets root |
 |---|---|---|---|
-| `build/vv-panic-action` | sh, 26 lines | Cuts the network and powers off | sudoers rule, no password |
-| `build/vv-grub-password` | bash, 164 lines | Sets the boot menu password | `sudo` |
-| `build/vv-nvidia` | bash, 257 lines | Installs or removes the NVIDIA driver from Debian | `sudo` |
-| `build/v-snap` | bash, 388 lines | Snapshots with rsync, restore of the system | `sudo` |
-| `build/vv-vpn-helper` | Python, 773 lines | WireGuard backend and kill switch | `pkexec` (polkit) |
-| `build/vaevictis_install.sh` | bash, 955 lines | The installer, with optional LUKS encryption | root in the live session |
+| `build/vv-panic-action` | sh, 36 lines | Cuts the network and powers off | sudoers rule, no password |
+| `build/vv-grub-password` | bash, 165 lines | Sets the boot menu password | `sudo` |
+| `build/vv-nvidia` | bash, 285 lines | Installs or removes the NVIDIA driver from Debian | `sudo` |
+| `build/v-snap` | bash, 436 lines | Snapshots with rsync, restore of the system | `sudo` |
+| `build/vv-vpn-helper` | Python, 817 lines | WireGuard backend and kill switch | `pkexec` (polkit) |
+| `build/vaevictis_install.sh` | bash, 1017 lines | The installer, with optional LUKS encryption | root in the live session |
 
 What we would like to know is simple: **can this program be made to do something it should not?**
 
 Useful to have at hand: [THREAT-MODEL.md](THREAT-MODEL.md) (what the system defends against and what it does not)
-and `tests/` (the tests that exist).
+and `tests/` (the tests that exist). In 1.4.1 attacking these programs for real, instead of reading them, found holes that the
+reviews had missed: see the [changelog](CHANGELOG.md). There may be others.
 
 ## How to tell us
 
