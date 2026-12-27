@@ -34,7 +34,9 @@ close_crypt() {
 # Unmount everything on error (or at the end of the script)
 cleanup() {
     local rc=$?
+    trap '' HUP INT TERM PIPE                             # nothing stops the cleaning halfway
     set +e
+    case $rc in 129|130|141|143) echo -e "\n!! INTERRUPTED: the installation is NOT complete. Start the installer again." >&2 ;; esac
     if grep -qs " $TARGET" /proc/mounts; then
         sync
         umount -R "$TARGET" 2>/dev/null || umount -R -l "$TARGET" 2>/dev/null
@@ -43,6 +45,8 @@ cleanup() {
     exit "$rc"
 }
 trap cleanup EXIT
+# Window closed, Ctrl+C, stopped: always through the cleaning above (open encrypted volumes, key files in memory)
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 141' PIPE
 
 [ "$(id -u)" -eq 0 ] || die "Run this script as root."
 
@@ -511,6 +515,13 @@ done
 # An earlier, interrupted install may have left encrypted volumes open on this disk: close them (children first).
 for m in $(lsblk -nrpo NAME,TYPE "$DISK" | awk '$2=="crypt"{print $1}' | tac || true); do
     cryptsetup close "$m" 2>/dev/null || true
+done
+# ... or on another disk: the names are needed again
+for m in /dev/mapper/vv_root /dev/mapper/vv_c[0-9]*; do
+    [ -e "$m" ] || continue
+    umount -A "$m" 2>/dev/null || true
+    cryptsetup close "${m##*/}" 2>/dev/null \
+        || die "an earlier attempt is still using ${m##*/}. Nothing was erased: restart the live session and try again."
 done
 udevadm settle || true
 wipefs -a "$DISK" >/dev/null \

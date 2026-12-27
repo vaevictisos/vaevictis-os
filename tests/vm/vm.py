@@ -134,9 +134,9 @@ def unplugged():     # window closed, Ctrl+C, disk unplugged during the copy: it
 go() { rm -f /tmp/log; ( setsid bash -c "/usr/local/bin/vaevictis_install.sh < $2 > /tmp/log 2>&1; echo EXIT \$? >> /tmp/log" ) &
   for i in $(seq 600); do grep -q "Copying the system" /tmp/log 2>/dev/null && break; sleep 1; done; sleep 8; eval "$3"; for i in $(seq 120); do grep -q '^EXIT' /tmp/log && break; sleep 1; done; sleep 2
   echo "CASE $1: $(grep -a '^EXIT' /tmp/log) complete=$(grep -ac 'INSTALLATION COMPLETE' /tmp/log) mounted=$(findmnt -rn | grep -c vaevictis-target) open=$(ls /dev/mapper | grep -c vv_) keys=$(ls /run/vv-keys 2>/dev/null | wc -l)"; }
-go hup /run/cmd/a 'pkill -HUP -f bin/vaevictis_install.sh; pkill -HUP rsync'
-go int /run/cmd/a 'pkill -INT -f bin/vaevictis_install.sh; pkill -INT rsync'
 go disk /tmp/a.sda 'echo 1 > /sys/block/sda/device/delete'
+go hup /run/cmd/a 'pkill -HUP -f "^/bin/bash /usr/local/bin/vaevictis_install.sh"; pkill -HUP rsync'
+go int /run/cmd/a 'pkill -INT -f "^/bin/bash /usr/local/bin/vaevictis_install.sh"; pkill -INT rsync'
 """
     how, text = boot("unplugged", [disk("unplugged", "8G"), disk("unplugged2", "8G", "sata")], x, {"a": answers("/dev/vda", False, True, "0", "4")})
     print("\n".join(l for l in text.split("\n") if l.startswith("CASE")))
