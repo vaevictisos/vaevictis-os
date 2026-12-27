@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.1 (2026-12-27)
+## 1.4.1 (2026-12-28)
 
 We checked what our pages say, sentence by sentence, against the code of 1.4 and on an installed system. Some sentences
 were wrong. Where the code was the problem, this release fixes the code; the others are corrected. Installed 1.1 to 1.4?
@@ -37,7 +37,7 @@ broke, some of them badly. All of this is in 1.4, most of it in earlier versions
   attempt in the same live session, after an interrupted one, could fail; the live session could suspend the PC during the copy. Fixed.
 
 The attacks were made by an AI assistant (Claude Opus 5.6 by Anthropic): they are not an independent security audit, and there may be holes we did
-not think of. Not tried: the NVIDIA driver on a real card.
+not think of. Not tried: the new version of the NVIDIA driver helper on a real card (an earlier one installed the driver on a real card in October).
 
 What held: the boot menu password (tried on a real GRUB), the sudo rule of the Panic button, 247 hostile VPN configs out of 260 refused and
 none of the commands inside them run, the two packages (changed files, links, installs killed halfway, no space left).

@@ -21,8 +21,8 @@ if [ -z "$test_mode" ]; then
     [ -b "$dev" ] || die "$dev is not a block device"
     [ "$(lsblk -dno TYPE "$dev")" = "disk" ] || die "$dev is not a whole disk (use /dev/sdb, not /dev/sdb1)"
     mounts="$(lsblk -nro MOUNTPOINTS "$dev" 2>/dev/null || lsblk -nro MOUNTPOINT "$dev")"
-    echo "$mounts" | grep -qxE '/|/boot|/boot/efi|/home|/usr|/var' && die "$dev holds a system folder of this computer: refusing"
-    if lsblk -nro FSTYPE "$dev" | grep -q crypto_LUKS && [ -z "${VV_USB_ALLOW_LUKS:-}" ]; then
+    grep -qxE '/|/boot|/boot/efi|/home|/usr|/var' <<<"$mounts" && die "$dev holds a system folder of this computer: refusing"
+    if grep -q crypto_LUKS < <(lsblk -nro FSTYPE "$dev") && [ -z "${VV_USB_ALLOW_LUKS:-}" ]; then
         die "$dev contains an encrypted (LUKS) volume: that looks like a backup drive, refusing (VV_USB_ALLOW_LUKS=1 overrides)"
     fi
     size=$(blockdev --getsize64 "$dev")
